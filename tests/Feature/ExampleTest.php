@@ -14,6 +14,8 @@ class ExampleTest extends TestCase
     {
         $response = $this->get('/');
 
-        $response->assertStatus(200);
+        // Root route redirects to login, so expect 302
+        $response->assertStatus(302);
+        $response->assertRedirect(route('auth.login'));
     }
 }

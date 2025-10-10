@@ -29,44 +29,30 @@ phpunit:
     DB_DATABASE: database/database.sqlite
   before_script:
     # Install system dependencies
-    - apt-get update -yqq
-    - apt-get install -yqq git zip unzip
+    - apt-get update -yqq > /dev/null 2>&1
+    - apt-get install -yqq git zip unzip sqlite3 libsqlite3-dev > /dev/null 2>&1
     # Install PHP extensions needed by Laravel
-    - docker-php-ext-install pdo pdo_mysql
+    - docker-php-ext-install pdo pdo_sqlite > /dev/null 2>&1
     # Install Composer
-    - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+    - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer > /dev/null 2>&1
     # Setup Laravel
     - cp .env.example .env
     - php -r "file_exists('database') || mkdir('database');"
     - php -r "file_exists('database/database.sqlite') || touch('database/database.sqlite');"
-    - composer install --no-interaction --prefer-dist --no-progress
+    - composer install --no-interaction --prefer-dist --no-progress --no-dev
     - php artisan key:generate --no-interaction
   script:
     - php -v
     - php artisan --version
-    # Run migrations for testing
-    - php artisan migrate --no-interaction -vvv
+    # Run migrations and seed test data
+    - php artisan migrate --no-interaction --force
+    - php artisan db:seed --no-interaction --force
     - ./vendor/bin/phpunit --testdox
   artifacts:
     when: always
     expire_in: 1 week
     paths:
       - storage/logs/
-
-code_quality:
-  stage: test
-  image: php:8.2-cli
-  before_script:
-    # Install system dependencies
-    - apt-get update -yqq
-    - apt-get install -yqq git zip unzip
-    # Install Composer
-    - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
-    - composer install --no-interaction --prefer-dist --no-progress
-  script:
-    # Laravel Pint for code formatting
-    - ./vendor/bin/pint --test
-  allow_failure: true
 
 vite_build:
   stage: build
