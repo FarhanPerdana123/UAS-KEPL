@@ -22,32 +22,29 @@ cache:
 
 phpunit:
   stage: test
-  image: php:8.2-cli
+  image: edbizarro/gitlab-ci-pipeline-php:8.2
   variables:
     # Use SQLite for fast/isolated testing
     DB_CONNECTION: sqlite
     DB_DATABASE: database/database.sqlite
   before_script:
-    # Install system dependencies
-    - apt-get update -yqq > /dev/null 2>&1
-    - apt-get install -yqq git zip unzip sqlite3 libsqlite3-dev > /dev/null 2>&1
-    # Install PHP extensions needed by Laravel
-    - docker-php-ext-install pdo pdo_sqlite > /dev/null 2>&1
-    # Install Composer
-    - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer > /dev/null 2>&1
     # Setup Laravel
     - cp .env.example .env
     - php -r "file_exists('database') || mkdir('database');"
     - php -r "file_exists('database/database.sqlite') || touch('database/database.sqlite');"
-    - composer install --no-interaction --prefer-dist --no-progress --no-dev
+    - composer install --no-interaction --prefer-dist --no-progress
     - php artisan key:generate --no-interaction
   script:
     - php -v
     - php artisan --version
+    # Verify PHPUnit exists
+    - ls -la vendor/bin/
+    - which phpunit || echo "PHPUnit not found in PATH"
     # Run migrations and seed test data
     - php artisan migrate --no-interaction --force
     - php artisan db:seed --no-interaction --force
-    - ./vendor/bin/phpunit --testdox
+    # Run tests with proper path
+    - php vendor/bin/phpunit --testdox
   artifacts:
     when: always
     expire_in: 1 week
@@ -58,7 +55,7 @@ vite_build:
   stage: build
   image: node:18
   before_script:
-    - npm ci --prefer-offline --no-audit --no-fund
+    - npm install --prefer-offline --no-audit --no-fund
   script:
     - npm run build
   artifacts:
