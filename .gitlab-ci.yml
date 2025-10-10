@@ -22,7 +22,8 @@ cache:
 
 phpunit:
   stage: test
-  image: edbizarro/gitlab-ci-pipeline-php:8.2
+  # Use a valid, lightweight tag that includes PHP, Composer, Node, and common extensions
+  image: edbizarro/gitlab-ci-pipeline-php:8.2-alpine
   variables:
     # Use SQLite for fast/isolated testing
     DB_CONNECTION: sqlite
@@ -96,4 +97,3 @@ deploy_production:
     - rsync -az --delete public/build/ "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/public/build/"
     # Optional: run remote Composer install and cache clear (uncomment to use)
     # - ssh "$SSH_USER@$SSH_HOST" "cd $DEPLOY_PATH && php -d detect_unicode=0 /usr/bin/composer install --no-dev --prefer-dist --no-interaction && php artisan config:cache && php artisan route:cache && php artisan view:cache"
-
