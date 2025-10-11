@@ -22,9 +22,7 @@ test:
     APP_ENV: "testing"
     DB_CONNECTION: "sqlite"
     DB_DATABASE: ":memory:"
-    # Use a valid 32-byte base64-encoded key so Laravel encryption works
-    # Decodes to 32 ASCII bytes: abcdefghijklmnopqrstuvwxyzABCDEF
-    APP_KEY: "base64:YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXpBQkNERUY="
+    # APP_KEY will be generated dynamically in before_script for correctness
   before_script:
     # Install system dependencies
     - apt-get update -qq && apt-get install -y git curl zip unzip sqlite3 libsqlite3-dev
@@ -38,7 +36,9 @@ test:
     - cp .env.example .env
     - echo "APP_ENV=testing" >> .env
     - echo "APP_DEBUG=true" >> .env
-    - echo "APP_KEY=base64:YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXpBQkNERUY=" >> .env
+    # Generate a secure 32-byte key for AES-256
+    - APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
+    - echo "APP_KEY=$APP_KEY" >> .env
     - echo "DB_CONNECTION=sqlite" >> .env
     - echo "DB_DATABASE=:memory:" >> .env
     - echo "CACHE_DRIVER=array" >> .env
