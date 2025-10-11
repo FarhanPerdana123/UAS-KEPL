@@ -1,6 +1,6 @@
 stages:
-  - test
   - build
+  - test
   - deploy
 
 variables:
@@ -15,57 +15,17 @@ cache:
     - node_modules/
     - vendor/
 
-test:
-  stage: test
-  image: php:8.2-cli
-  variables:
-    APP_ENV: "testing"
-    DB_CONNECTION: "sqlite"
-    DB_DATABASE: ":memory:"
-    # APP_KEY will be generated dynamically in before_script for correctness
-  before_script:
-    # Install system dependencies
-    - apt-get update -qq && apt-get install -y git curl zip unzip sqlite3 libsqlite3-dev
-    # Install PHP extensions needed for Laravel
-    - docker-php-ext-install pdo pdo_sqlite
-    # Install Composer
-    - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
-    # Install dependencies first
-    - composer install --no-interaction --prefer-dist
-    # Setup Laravel environment with valid APP_KEY
-    - cp .env.example .env
-    - echo "APP_ENV=testing" >> .env
-    - echo "APP_DEBUG=true" >> .env
-    # Generate a secure 32-byte key for AES-256
-    - APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
-    - echo "APP_KEY=$APP_KEY" >> .env
-    - echo "DB_CONNECTION=sqlite" >> .env
-    - echo "DB_DATABASE=:memory:" >> .env
-    - echo "CACHE_DRIVER=array" >> .env
-    - echo "SESSION_DRIVER=array" >> .env
-    - echo "QUEUE_CONNECTION=sync" >> .env
-  script:
-    # Setup database
-    - php artisan migrate:fresh --env=testing --force
-    - php artisan db:seed --env=testing --force || echo "Seeder failed, continuing..."
-    # Show versions for debugging
-    - php -v
-    - composer --version
-    - php artisan --version
-    - php vendor/bin/phpunit --version
-    # Clear caches
-    - php artisan config:clear
-    - php artisan cache:clear
-    # Run tests separately with better error handling
-    - php vendor/bin/phpunit --configuration phpunit.xml --testsuite=Unit --stop-on-failure
-    - php vendor/bin/phpunit --configuration phpunit.xml --testsuite=Feature --stop-on-failure
-  allow_failure: false
-
 build:
   stage: build
   image: node:18-alpine
   before_script:
-    - npm ci --prefer-offline --no-audit
+    # Use npm ci if lockfile exists; fallback to install
+    - |
+      if [ -f package-lock.json ]; then
+        npm ci --prefer-offline --no-audit --no-fund;
+      else
+        npm install --no-audit --no-fund;
+      fi
   script:
     - npm run build
   artifacts:
@@ -74,9 +34,41 @@ build:
     expire_in: 1 hour
   allow_failure: false
   rules:
-    - if: $CI_COMMIT_BRANCH == "main"
-    - if: $CI_COMMIT_BRANCH == "develop"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+
+test:
+  stage: test
+  image: php:8.2-cli
+  variables:
+    APP_ENV: "testing"
+    DB_CONNECTION: "sqlite"
+    DB_DATABASE: ":memory:"
+  before_script:
+    # System dependencies
+    - apt-get update -qq && apt-get install -y git curl zip unzip sqlite3 libsqlite3-dev
+    # PHP extensions
+    - docker-php-ext-install pdo pdo_sqlite
+    # Composer
+    - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+    - composer install --no-interaction --prefer-dist --no-progress
+    # Setup Laravel env
+    - cp .env.example .env
+    - echo "APP_ENV=testing" >> .env
+    - echo "APP_DEBUG=true" >> .env
+    - APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')" && echo "APP_KEY=$APP_KEY" >> .env
+    - |
+      echo "DB_CONNECTION=sqlite" >> .env;
+      echo "DB_DATABASE=:memory:" >> .env;
+      echo "CACHE_DRIVER=array" >> .env;
+      echo "SESSION_DRIVER=array" >> .env;
+      echo "QUEUE_CONNECTION=sync" >> .env;
+  script:
+    - php artisan migrate:fresh --env=testing --force
+    - php artisan db:seed --env=testing --force || echo "Seeder failed, continuing..."
+    - php artisan config:clear && php artisan cache:clear
+    - php vendor/bin/phpunit --configuration phpunit.xml --stop-on-failure
+  allow_failure: false
 
 deploy:
   stage: deploy
@@ -94,9 +86,9 @@ deploy:
     paths:
       - deploy/
     expire_in: 1 hour
-  only:
-    - main
-    - develop
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == "dev"
 
 # Environment variables example
 # CPMK3: Setting environment di GitLab
