@@ -45,4 +45,23 @@ class Handler extends ExceptionHandler
             //
         });
     }
+    
+    /**
+     * Render an exception into an HTTP response.
+     */
+    public function render($request, Throwable $e)
+    {
+        // Force JSON response for API routes
+        if ($request->is('api/*') || $request->wantsJson()) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+                'error' => get_class($e)
+            ], 500, [
+                'Content-Type' => 'application/json; charset=utf-8'
+            ]);
+        }
+        
+        return parent::render($request, $e);
+    }
 }

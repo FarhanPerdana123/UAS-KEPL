@@ -1,0 +1,13 @@
+<IfModule mod_headers.c>
+    # Force JSON content type for API responses
+    Header always set Content-Type "application/json; charset=utf-8"
+    Header always set X-Content-Type-Options "nosniff"
+</IfModule>
+
+# Enable rewrite engine
+RewriteEngine On
+
+# Pass everything to Laravel
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ ../index.php [L]
