@@ -30,20 +30,19 @@ test:
     - docker-php-ext-install pdo pdo_sqlite
     # Install Composer
     - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+    # Install dependencies first
+    - composer install --no-interaction --prefer-dist
     # Setup Laravel environment
     - cp .env.example .env
     - echo "APP_ENV=testing" >> .env
     - echo "APP_DEBUG=true" >> .env
     - echo "DB_CONNECTION=sqlite" >> .env
     - echo "DB_DATABASE=:memory:" >> .env
-    - echo "APP_KEY=base64:test-key-for-ci-pipeline-only" >> .env
     - echo "CACHE_DRIVER=array" >> .env
     - echo "SESSION_DRIVER=array" >> .env
     - echo "QUEUE_CONNECTION=sync" >> .env
-    # Install dependencies
-    - composer install --no-interaction --prefer-dist
-    # Generate application key
-    - php artisan key:generate --no-interaction
+    # Generate proper application key AFTER composer install
+    - php artisan key:generate --no-interaction --force
   script:
     # Setup database
     - php artisan migrate:fresh --env=testing --force
