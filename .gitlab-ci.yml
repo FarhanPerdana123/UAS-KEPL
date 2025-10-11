@@ -41,10 +41,12 @@ test:
     # Generate application key
     - php artisan key:generate --no-interaction
   script:
+    - php artisan migrate:fresh --seed --env=testing
     - php -v
     - composer --version
     - php artisan --version
     - php vendor/bin/phpunit --version
+    # Run tests with specific configuration
     - php vendor/bin/phpunit --configuration phpunit.xml --testsuite=Unit
     - php vendor/bin/phpunit --configuration phpunit.xml --testsuite=Feature
   allow_failure: false
