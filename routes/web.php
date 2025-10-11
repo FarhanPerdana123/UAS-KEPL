@@ -24,7 +24,9 @@ Route::get('/', function () {
 // Auth Routes
 Route::prefix('auth')->group(function () {
     Route::get('/login', [AuthController::class, 'showLoginForm'])->name('auth.login');
+    Route::post('/login', [AuthController::class, 'webLogin'])->name('auth.web-login');
     Route::get('/register', [AuthController::class, 'showRegisterForm'])->name('auth.register');
+    Route::post('/register', [AuthController::class, 'webRegister'])->name('auth.web-register');
     Route::post('/logout', [AuthController::class, 'webLogout'])->name('auth.logout');
 });
 

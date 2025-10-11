@@ -15,21 +15,39 @@
                 <!-- Alert Container -->
                 <div id="loginAlert"></div>
                 
-                <form id="loginForm">
+                <!-- Show validation errors -->
+                @if ($errors->any())
+                    <div class="alert alert-danger">
+                        @foreach ($errors->all() as $error)
+                            <div><i class="fas fa-exclamation-circle"></i> {{ $error }}</div>
+                        @endforeach
+                    </div>
+                @endif
+                
+                <form id="loginForm" action="{{ route('auth.web-login') }}" method="POST">
+                    @csrf
                     <div class="mb-3">
                         <label for="email" class="form-label">
                             <i class="fas fa-envelope"></i> Email Address *
                         </label>
-                        <input type="email" class="form-control" id="email" name="email" required 
+                        <input type="email" class="form-control @error('email') is-invalid @enderror" 
+                               id="email" name="email" value="{{ old('email') }}" required 
                                placeholder="Enter your email">
+                        @error('email')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
                     </div>
                     
                     <div class="mb-3">
                         <label for="password" class="form-label">
                             <i class="fas fa-lock"></i> Password *
                         </label>
-                        <input type="password" class="form-control" id="password" name="password" required 
+                        <input type="password" class="form-control @error('password') is-invalid @enderror" 
+                               id="password" name="password" required 
                                placeholder="Enter your password">
+                        @error('password')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
                     </div>
                     
                     <div class="d-grid">
@@ -50,58 +68,8 @@
 
 @section('scripts')
 <script>
-// Handle login form submission
-$('#loginForm').submit(function(e) {
-    e.preventDefault();
-    
-    const formData = {
-        email: $('#email').val(),
-        password: $('#password').val()
-    };
-    
-    showLoading('#loginBtn');
-    $('#loginAlert').empty();
-    
-    $.ajax({
-        url: '/api/login',
-        method: 'POST',
-        data: formData,
-        success: function(response) {
-            hideLoading('#loginBtn');
-            
-            if (response.success) {
-                // Store token in localStorage for future requests
-                localStorage.setItem('auth_token', response.data.token);
-                
-                // Show success message
-                $('#loginAlert').html(`
-                    <div class="alert alert-success">
-                        <i class="fas fa-check-circle"></i> ${response.message}
-                        <br><small>Redirecting to ${response.data.redirect_to}...</small>
-                    </div>
-                `);
-                
-                // Redirect after 1.5 seconds
-                setTimeout(function() {
-                    window.location.href = '/web/products';
-                }, 1500);
-            }
-        },
-        error: function(xhr) {
-            hideLoading('#loginBtn');
-            
-            let errorMessage = 'Login failed';
-            if (xhr.responseJSON && xhr.responseJSON.message) {
-                errorMessage = xhr.responseJSON.message;
-            }
-            
-            $('#loginAlert').html(`
-                <div class="alert alert-danger">
-                    <i class="fas fa-exclamation-triangle"></i> ${errorMessage}
-                </div>
-            `);
-        }
-    });
-});
+// Disable AJAX form submission, use regular form submission instead
+// This allows the form to submit normally to the web route with CSRF protection
+console.log('Login form ready - using traditional form submission');
 </script>
 @endsection

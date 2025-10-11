@@ -9,6 +9,14 @@
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
+    # Force JSON content type for API routes
+    <IfModule mod_headers.c>
+        RewriteCond %{REQUEST_URI} ^/api/
+        RewriteRule .* - [E=API_REQUEST:1]
+        Header always set Content-Type "application/json; charset=utf-8" env=API_REQUEST
+        Header always set X-Content-Type-Options "nosniff" env=API_REQUEST
+    </IfModule>
+
     # Redirect Trailing Slashes If Not A Folder...
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_URI} (.+)/$

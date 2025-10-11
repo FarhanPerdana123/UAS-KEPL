@@ -15,30 +15,52 @@
                 <!-- Alert Container -->
                 <div id="registerAlert"></div>
                 
-                <form id="registerForm">
+                <!-- Show validation errors -->
+                @if ($errors->any())
+                    <div class="alert alert-danger">
+                        @foreach ($errors->all() as $error)
+                            <div><i class="fas fa-exclamation-circle"></i> {{ $error }}</div>
+                        @endforeach
+                    </div>
+                @endif
+                
+                <form id="registerForm" action="{{ route('auth.web-register') }}" method="POST">
+                    @csrf
                     <div class="mb-3">
                         <label for="name" class="form-label">
                             <i class="fas fa-user"></i> Full Name *
                         </label>
-                        <input type="text" class="form-control" id="name" name="name" required 
+                        <input type="text" class="form-control @error('name') is-invalid @enderror" 
+                               id="name" name="name" value="{{ old('name') }}" required 
                                placeholder="Enter your full name">
+                        @error('name')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
                     </div>
                     
                     <div class="mb-3">
                         <label for="email" class="form-label">
                             <i class="fas fa-envelope"></i> Email Address *
                         </label>
-                        <input type="email" class="form-control" id="email" name="email" required 
+                        <input type="email" class="form-control @error('email') is-invalid @enderror" 
+                               id="email" name="email" value="{{ old('email') }}" required 
                                placeholder="Enter your email address">
+                        @error('email')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
                     </div>
                     
                     <div class="mb-3">
                         <label for="password" class="form-label">
                             <i class="fas fa-lock"></i> Password *
                         </label>
-                        <input type="password" class="form-control" id="password" name="password" required 
+                        <input type="password" class="form-control @error('password') is-invalid @enderror" 
+                               id="password" name="password" required 
                                placeholder="Enter password (min 6 characters)">
                         <div class="form-text">Password must be at least 6 characters long.</div>
+                        @error('password')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
                     </div>
                     
                     <div class="mb-3">
@@ -67,92 +89,25 @@
 
 @section('scripts')
 <script>
-// Handle register form submission
+// Handle register form submission with client-side password confirmation check
 $('#registerForm').submit(function(e) {
-    e.preventDefault();
     
     // Check password confirmation
     const password = $('#password').val();
     const passwordConfirmation = $('#password_confirmation').val();
     
     if (password !== passwordConfirmation) {
+        e.preventDefault(); // Only prevent if passwords don't match
         $('#registerAlert').html(`
             <div class="alert alert-danger">
                 <i class="fas fa-exclamation-triangle"></i> Password confirmation does not match.
             </div>
         `);
-        return;
+        return false;
     }
     
-    const formData = {
-        name: $('#name').val(),
-        email: $('#email').val(),
-        password: password
-    };
-    
-    showLoading('#registerBtn');
-    $('#registerAlert').empty();
-    
-    $.ajax({
-        url: '/api/register',
-        method: 'POST',
-        data: formData,
-        success: function(response) {
-            hideLoading('#registerBtn');
-            
-            if (response.success) {
-                // Show success message
-                $('#registerAlert').html(`
-                    <div class="alert alert-success">
-                        <i class="fas fa-check-circle"></i> ${response.message}
-                        <br><small>Redirecting to login page...</small>
-                    </div>
-                `);
-                
-                // Reset form
-                $('#registerForm')[0].reset();
-                
-                // Redirect to login after 1.5 seconds
-                setTimeout(function() {
-                    window.location.href = '{{ route("auth.login") }}';
-                }, 1500);
-            }
-        },
-        error: function(xhr) {
-            hideLoading('#registerBtn');
-            
-            let errorMessage = 'Registration failed';
-            let errors = null;
-            
-            if (xhr.responseJSON) {
-                if (xhr.responseJSON.message) {
-                    errorMessage = xhr.responseJSON.message;
-                }
-                if (xhr.responseJSON.errors) {
-                    errors = xhr.responseJSON.errors;
-                }
-            }
-            
-            let alertHtml = `
-                <div class="alert alert-danger">
-                    <i class="fas fa-exclamation-triangle"></i> ${errorMessage}
-            `;
-            
-            // Display validation errors
-            if (errors) {
-                alertHtml += '<ul class="mb-0 mt-2">';
-                Object.keys(errors).forEach(key => {
-                    errors[key].forEach(error => {
-                        alertHtml += `<li>${error}</li>`;
-                    });
-                });
-                alertHtml += '</ul>';
-            }
-            
-            alertHtml += '</div>';
-            $('#registerAlert').html(alertHtml);
-        }
-    });
+    // If passwords match, allow normal form submission to web route
+    console.log('Password confirmation matches, submitting form normally');
 });
 
 // Real-time password confirmation validation
