@@ -37,7 +37,7 @@ test:
     - echo "DB_DATABASE=:memory:" >> .env
     - echo "APP_KEY=base64:test-key-for-ci-pipeline-only" >> .env
     # Install dependencies
-    - composer install --no-interaction --prefer-dist --no-dev
+    - composer install --no-interaction --prefer-dist
     # Generate application key
     - php artisan key:generate --no-interaction
   script:
