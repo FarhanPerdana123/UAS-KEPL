@@ -1,49 +1,71 @@
-# Simple CI/CD Pipeline for Laravel
+# CI/CD Pipeline for Laravel UTS-KEPL
 stages:
   - test
   - build
 
 variables:
   APP_ENV: "testing"
+  COMPOSER_CACHE_DIR: "$CI_PROJECT_DIR/.composer-cache"
+  NPM_CONFIG_CACHE: "$CI_PROJECT_DIR/.npm-cache"
+
+# Global cache configuration
+cache:
+  paths:
+    - .composer-cache/
+    - .npm-cache/
+    - node_modules/
+    - vendor/
 
 # Simple test job
 test:
   stage: test
   image: php:8.2-cli
   variables:
-    DB_CONNECTION: sqlite
+    APP_ENV: "testing"
+    DB_CONNECTION: "sqlite"
     DB_DATABASE: ":memory:"
+    APP_KEY: "base64:test-key-for-ci-pipeline-only"
   before_script:
-    # Install basic dependencies
-    - apt-get update -qq && apt-get install -y git curl zip unzip
+    # Install system dependencies
+    - apt-get update -qq && apt-get install -y git curl zip unzip sqlite3
+    # Install PHP extensions needed for Laravel
+    - docker-php-ext-install pdo pdo_sqlite
     # Install Composer
     - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
-    # Setup Laravel
-    - cp .env.example .env || echo "APP_KEY=" > .env
-    - composer install --no-interaction --prefer-dist
+    # Setup Laravel environment
+    - cp .env.example .env
+    - echo "APP_ENV=testing" >> .env
+    - echo "DB_CONNECTION=sqlite" >> .env
+    - echo "DB_DATABASE=:memory:" >> .env
+    - echo "APP_KEY=base64:test-key-for-ci-pipeline-only" >> .env
+    # Install dependencies
+    - composer install --no-interaction --prefer-dist --no-dev
+    # Generate application key
     - php artisan key:generate --no-interaction
   script:
     - php -v
     - composer --version
-    # Just run a simple syntax check first
     - php artisan --version
     - php vendor/bin/phpunit --version
-    # Run basic tests
-    - php vendor/bin/phpunit
-  allow_failure: true
+    # Run tests with specific configuration
+    - php vendor/bin/phpunit --configuration phpunit.xml --testsuite=Unit
+    - php vendor/bin/phpunit --configuration phpunit.xml --testsuite=Feature
+  allow_failure: false
 
-# Simple build job
+# Build assets job
 build:
   stage: build
   image: node:18-alpine
   before_script:
-    - npm install
+    - npm ci --prefer-offline --no-audit
   script:
     - npm run build
   artifacts:
     paths:
       - public/build/
-  allow_failure: true
-  only:
-    - main
-    - develop
+    expire_in: 1 hour
+  allow_failure: false
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"

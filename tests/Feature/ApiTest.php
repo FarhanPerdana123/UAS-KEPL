@@ -14,15 +14,15 @@ class ApiTest extends TestCase
      */
     public function test_api_endpoints_exist(): void
     {
-        // Test register endpoint exists
+        // Test register endpoint validation (should return 422 for empty data)
         $response = $this->postJson('/api/register', []);
-        $this->assertNotEquals(404, $response->getStatusCode());
+        $response->assertStatus(422);
 
-        // Test login endpoint exists  
+        // Test login endpoint validation (should return 422 for empty data)
         $response = $this->postJson('/api/login', []);
-        $this->assertNotEquals(404, $response->getStatusCode());
+        $response->assertStatus(422);
 
-        // Test protected endpoints require authentication
+        // Test protected endpoints require authentication (should return 401)
         $response = $this->getJson('/api/suppliers');
         $response->assertStatus(401);
 
