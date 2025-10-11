@@ -24,15 +24,21 @@ test:
     DB_DATABASE: ":memory:"
     APP_KEY: "base64:test-key-for-ci-pipeline-only"
   before_script:
-    - apt-get update -qq && apt-get install -y git curl zip unzip sqlite3
+    # Install system dependencies
+    - apt-get update -qq && apt-get install -y git curl zip unzip sqlite3 libsqlite3-dev
+    # Install PHP extensions needed for Laravel
     - docker-php-ext-install pdo pdo_sqlite
+    # Install Composer
     - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+    # Setup Laravel environment
     - cp .env.example .env
     - echo "APP_ENV=testing" >> .env
     - echo "DB_CONNECTION=sqlite" >> .env
     - echo "DB_DATABASE=:memory:" >> .env
     - echo "APP_KEY=base64:test-key-for-ci-pipeline-only" >> .env
+    # Install dependencies
     - composer install --no-interaction --prefer-dist --no-dev
+    # Generate application key
     - php artisan key:generate --no-interaction
   script:
     - php -v
