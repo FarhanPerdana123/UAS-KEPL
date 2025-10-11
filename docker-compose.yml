@@ -1,0 +1,70 @@
+version: '3.8'
+
+services:
+  # Laravel Application
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        APP_ENV: ${APP_ENV:-local}
+    container_name: uts-kepl-app
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:80"
+    volumes:
+      # For development, mount source code
+      - .:/var/www/html:cached
+    env_file:
+      - .env
+    depends_on:
+      - db
+      - redis
+    networks:
+      - uts-kepl-network
+
+  # MySQL Database
+  db:
+    image: mysql:8.0
+    container_name: uts-kepl-db
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${DB_PORT:-3306}:3306"
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-uts_kepl}
+      MYSQL_USER: ${DB_USERNAME:-laravel}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-secret}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootsecret}
+    volumes:
+      - db_data:/var/lib/mysql
+    networks:
+      - uts-kepl-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  # Redis for Caching and Sessions
+  redis:
+    image: redis:7-alpine
+    container_name: uts-kepl-redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - uts-kepl-network
+    command: redis-server --appendonly yes
+
+# Volumes
+volumes:
+  db_data:
+    driver: local
+  redis_data:
+    driver: local
+
+# Networks
+networks:
+  uts-kepl-network:
+    driver: bridge

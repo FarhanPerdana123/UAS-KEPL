@@ -123,7 +123,8 @@ return [
 
     'key' => env('APP_KEY'),
 
-    'cipher' => 'AES-128-CBC',
+    // Use 256-bit cipher to match 32-byte APP_KEY used in CI
+    'cipher' => 'AES-256-CBC',
 
     /*
     |--------------------------------------------------------------------------
