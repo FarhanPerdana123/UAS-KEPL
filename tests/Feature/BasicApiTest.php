@@ -24,11 +24,11 @@ class BasicApiTest extends TestCase
      */
     public function test_api_routes_are_accessible(): void
     {
-        // Test register endpoint returns validation error (not 404)
+        // Test register endpoint exists (not 404)
         $response = $this->postJson('/api/register', []);
         $this->assertNotEquals(404, $response->getStatusCode());
         
-        // Test login endpoint returns validation error (not 404) 
+        // Test login endpoint exists (not 404) 
         $response = $this->postJson('/api/login', []);
         $this->assertNotEquals(404, $response->getStatusCode());
     }
