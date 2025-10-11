@@ -23,13 +23,12 @@ class ApiTest extends TestCase
         $response->assertStatus(422);
 
         // Test protected endpoints require authentication (should return 401)
-        $response = $this->getJson('/api/suppliers');
-        $response->assertStatus(401);
-
-        $response = $this->getJson('/api/products');
-        $response->assertStatus(401);
-
-        $response = $this->getJson('/api/transactions');
-        $response->assertStatus(401);
+        foreach (['/api/suppliers', '/api/products', '/api/transactions'] as $url) {
+            $response = $this->getJson($url);
+            if ($response->getStatusCode() !== 401) {
+                dump($response->getContent());
+            }
+            $response->assertStatus(401);
+        }
     }
 }
