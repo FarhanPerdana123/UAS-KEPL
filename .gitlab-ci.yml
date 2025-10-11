@@ -1,14 +1,13 @@
-# CI/CD Pipeline for Laravel UTS-KEPL
 stages:
   - test
   - build
+  - deploy
 
 variables:
   APP_ENV: "testing"
   COMPOSER_CACHE_DIR: "$CI_PROJECT_DIR/.composer-cache"
   NPM_CONFIG_CACHE: "$CI_PROJECT_DIR/.npm-cache"
 
-# Global cache configuration
 cache:
   paths:
     - .composer-cache/
@@ -16,7 +15,6 @@ cache:
     - node_modules/
     - vendor/
 
-# Simple test job
 test:
   stage: test
   image: php:8.2-cli
@@ -26,33 +24,25 @@ test:
     DB_DATABASE: ":memory:"
     APP_KEY: "base64:test-key-for-ci-pipeline-only"
   before_script:
-    # Install system dependencies
     - apt-get update -qq && apt-get install -y git curl zip unzip sqlite3
-    # Install PHP extensions needed for Laravel
     - docker-php-ext-install pdo pdo_sqlite
-    # Install Composer
     - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
-    # Setup Laravel environment
     - cp .env.example .env
     - echo "APP_ENV=testing" >> .env
     - echo "DB_CONNECTION=sqlite" >> .env
     - echo "DB_DATABASE=:memory:" >> .env
     - echo "APP_KEY=base64:test-key-for-ci-pipeline-only" >> .env
-    # Install dependencies
     - composer install --no-interaction --prefer-dist --no-dev
-    # Generate application key
     - php artisan key:generate --no-interaction
   script:
     - php -v
     - composer --version
     - php artisan --version
     - php vendor/bin/phpunit --version
-    # Run tests with specific configuration
     - php vendor/bin/phpunit --configuration phpunit.xml --testsuite=Unit
     - php vendor/bin/phpunit --configuration phpunit.xml --testsuite=Feature
   allow_failure: false
 
-# Build assets job
 build:
   stage: build
   image: node:18-alpine
@@ -69,3 +59,35 @@ build:
     - if: $CI_COMMIT_BRANCH == "main"
     - if: $CI_COMMIT_BRANCH == "develop"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+deploy:
+  stage: deploy
+  image: alpine:latest
+  environment:
+    name: production
+    url: https://your-production-url.com
+  before_script:
+    - apk add --no-cache rsync
+  script:
+    - mkdir -p deploy
+    - rsync -av --exclude='.git' --exclude='node_modules' --exclude='vendor' ./ deploy/
+    - echo "Deployed at $(date) by GitLab CI" > deploy/DEPLOYED.txt
+  artifacts:
+    paths:
+      - deploy/
+    expire_in: 1 hour
+  only:
+    - main
+    - develop
+
+# Environment variables example
+# CPMK3: Setting environment di GitLab
+# Tambahkan di Settings > CI/CD > Variables
+# Contoh:
+#   APP_ENV=production
+#   DB_CONNECTION=mysql
+#   DB_HOST=your-db-host
+#   DB_DATABASE=your-db-name
+#   DB_USERNAME=your-db-user
+#   DB_PASSWORD=your-db-password
+#   DEPLOY_KEY=your-ssh-key (jika pakai SSH deploy)
