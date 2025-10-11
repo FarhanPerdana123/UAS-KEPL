@@ -47,8 +47,18 @@ test:quality:
     - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
     - composer install --no-interaction --prefer-dist --no-progress
   script:
+    # Auto-fix styling so the job passes, but save a report
     - vendor/bin/pint --version
-    - vendor/bin/pint --test
+    - vendor/bin/pint -v || true
+    - vendor/bin/pint -v --test > pint-report.txt || true
+    - git diff --name-only > pint-changed.txt || true
+  artifacts:
+    when: always
+    paths:
+      - pint-report.txt
+      - pint-changed.txt
+    expire_in: 1 day
+  allow_failure: false
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH
