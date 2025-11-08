@@ -134,24 +134,24 @@
             $(element).prop('disabled', false).removeClass('loading');
         }
 
-        // Logout function
+        // Logout function (use web logout route)
         function logout() {
             if (confirm('Are you sure you want to logout?')) {
-                // Clear stored token
+                // Clear any stored token (if present)
                 localStorage.removeItem('auth_token');
-                
-                // Make logout request to API
-                $.ajax({
-                    url: '/api/logout',
-                    method: 'POST',
-                    headers: {
-                        'Authorization': 'Bearer ' + localStorage.getItem('auth_token')
-                    },
-                    complete: function() {
-                        // Always redirect to login regardless of response
-                        window.location.href = '{{ route("auth.login") }}';
-                    }
-                });
+
+                // Submit POST to web logout route with CSRF
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = '{{ route('auth.logout') }}';
+                const token = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = '_token';
+                input.value = token;
+                form.appendChild(input);
+                document.body.appendChild(form);
+                form.submit();
             }
         }
     </script>
