@@ -1,11 +1,8 @@
 import axios from 'axios'
 
-// Prefer env var; fallback to Vite dev proxy
-const baseURL = import.meta.env.VITE_API_BASE_URL || '/api'
-
-// Create axios instance
+// Use relative base URL so Vite dev server proxy handles CORS (/api -> backend)
 const api = axios.create({
-  baseURL,
+  baseURL: '/api',
   headers: {
     'Content-Type': 'application/json',
     'Accept': 'application/json',

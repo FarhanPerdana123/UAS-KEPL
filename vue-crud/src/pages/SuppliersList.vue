@@ -8,6 +8,35 @@
       </button>
     </div>
 
+    <!-- Search & Filter -->
+    <div class="row mb-3 g-2">
+      <div class="col-md-4">
+        <div class="input-group">
+          <input 
+            type="text" 
+            v-model="searchQuery"
+            @keyup.enter="handleSearch"
+            class="form-control" 
+            placeholder="Search by name or product available..."
+          >
+          <button class="btn btn-outline-secondary" @click="clearSearch" v-if="searchQuery || productFilter">
+            <i class="fas fa-times"></i>
+          </button>
+          <button class="btn btn-primary" @click="handleSearch">
+            <i class="fas fa-search"></i> Search
+          </button>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <select class="form-select" v-model="productFilter" @change="handleSearch">
+          <option value="">Filter by Product Available</option>
+          <option v-for="option in productFilterOptions" :key="option" :value="option">
+            {{ option }}
+          </option>
+        </select>
+      </div>
+    </div>
+
     <!-- Suppliers Table -->
     <div class="row">
       <div class="col-12">
@@ -53,6 +82,31 @@
                 </tbody>
               </table>
             </div>
+
+            <!-- Pagination -->
+            <div class="d-flex justify-content-between align-items-center mt-3" v-if="totalPages > 1">
+              <div>
+                <span class="text-muted">Page {{ currentPage }} of {{ totalPages }}</span>
+              </div>
+              <nav>
+                <ul class="pagination mb-0">
+                  <li class="page-item" :class="{ disabled: currentPage === 1 }">
+                    <a class="page-link" href="#" @click.prevent="changePage(currentPage - 1)">Previous</a>
+                  </li>
+                  <li 
+                    v-for="page in totalPages" 
+                    :key="page" 
+                    class="page-item" 
+                    :class="{ active: currentPage === page }"
+                  >
+                    <a class="page-link" href="#" @click.prevent="changePage(page)">{{ page }}</a>
+                  </li>
+                  <li class="page-item" :class="{ disabled: currentPage === totalPages }">
+                    <a class="page-link" href="#" @click.prevent="changePage(currentPage + 1)">Next</a>
+                  </li>
+                </ul>
+              </nav>
+            </div>
           </div>
         </div>
       </div>
@@ -60,7 +114,6 @@
 
     <!-- Supplier Modal -->
     <div class="modal fade" :class="{ show: showModal }" :style="{ display: showModal ? 'block' : 'none' }" tabindex="-1">
-      <div class="modal-backdrop fade" :class="{ show: showModal }" @click="closeModal"></div>
       <div class="modal-dialog">
         <div class="modal-content">
           <div class="modal-header">
@@ -77,6 +130,7 @@
                   class="form-control" 
                   id="name" 
                   required
+                  maxlength="255"
                   :class="{ 'is-invalid': errors.name }"
                 >
                 <div v-if="errors.name" class="invalid-feedback">{{ errors.name[0] }}</div>
@@ -90,6 +144,7 @@
                   class="form-control" 
                   id="productAvailable" 
                   required
+                  maxlength="255"
                   :class="{ 'is-invalid': errors.productAvailable }"
                 >
                 <div v-if="errors.productAvailable" class="invalid-feedback">{{ errors.productAvailable[0] }}</div>
@@ -103,6 +158,9 @@
                   class="form-control" 
                   id="telephoneNumber" 
                   required
+                  minlength="10"
+                  maxlength="20"
+                  pattern="^[0-9\\-\\+\\(\\)\\s]+$"
                   :class="{ 'is-invalid': errors.telephoneNumber }"
                 >
                 <div v-if="errors.telephoneNumber" class="invalid-feedback">{{ errors.telephoneNumber[0] }}</div>
@@ -119,6 +177,9 @@
         </div>
       </div>
     </div>
+
+    <!-- Modal Backdrop -->
+    <div v-if="showModal" class="modal-backdrop fade show" @click="closeModal"></div>
   </div>
 </template>
 
@@ -137,6 +198,13 @@ export default {
     const submitting = ref(false)
     const editingId = ref(null)
     const errors = ref({})
+    const searchQuery = ref('')
+    const currentPage = ref(1)
+    const totalPages = ref(1)
+    const perPage = ref(10)
+    const totalRecords = ref(0)
+    const productFilter = ref('')
+    const productFilterOptions = ref([])
 
     const form = ref({
       name: '',
@@ -151,9 +219,35 @@ export default {
     const loadSuppliers = async () => {
       try {
         loading.value = true
-        const response = await getSuppliers()
+        const params = {
+          page: currentPage.value,
+          per_page: perPage.value
+        }
+        const searchParts = []
+        if (searchQuery.value) searchParts.push(searchQuery.value)
+        if (productFilter.value) searchParts.push(productFilter.value)
+        if (searchParts.length) {
+          params.search = searchParts.join(' ')
+        }
+
+        const response = await getSuppliers(params)
         if (response.success) {
-          suppliers.value = response.data
+          const data = response.data
+          if (data.data && Array.isArray(data.data)) {
+            suppliers.value = data.data
+            totalPages.value = data.last_page || 1
+            currentPage.value = data.current_page || 1
+            totalRecords.value = data.total || 0
+            buildProductFilterOptions(data.data)
+          } else if (Array.isArray(data)) {
+            suppliers.value = data
+            totalRecords.value = data.length
+            buildProductFilterOptions(data)
+          } else {
+            suppliers.value = []
+            totalRecords.value = 0
+            productFilterOptions.value = []
+          }
         }
       } catch (error) {
         console.error('Error loading suppliers:', error)
@@ -161,6 +255,35 @@ export default {
       } finally {
         loading.value = false
       }
+    }
+
+    const handleSearch = () => {
+      currentPage.value = 1
+      loadSuppliers()
+    }
+
+    const clearSearch = () => {
+      searchQuery.value = ''
+      productFilter.value = ''
+      currentPage.value = 1
+      loadSuppliers()
+    }
+
+    const changePage = (page) => {
+      if (page >= 1 && page <= totalPages.value) {
+        currentPage.value = page
+        loadSuppliers()
+      }
+    }
+
+    const buildProductFilterOptions = (list) => {
+      const set = new Set()
+      list.forEach(item => {
+        if (item?.productAvailable) {
+          set.add(item.productAvailable)
+        }
+      })
+      productFilterOptions.value = Array.from(set)
     }
 
     const openCreateModal = () => {
@@ -262,12 +385,22 @@ export default {
       modalTitle,
       form,
       errors,
+      searchQuery,
+      currentPage,
+      totalPages,
+      totalRecords,
+      perPage,
+      productFilter,
+      productFilterOptions,
       openCreateModal,
       editSupplier,
       closeModal,
       submitForm,
       deleteSupplier: deleteSupplierHandler,
-      formatDate
+      formatDate,
+      handleSearch,
+      clearSearch,
+      changePage
     }
   }
 }
@@ -275,7 +408,15 @@ export default {
 
 <style scoped>
 .modal {
-  background: rgba(0, 0, 0, 0.5);
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1050;
+  width: 100%;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  outline: 0;
 }
 .modal.show {
   display: block !important;

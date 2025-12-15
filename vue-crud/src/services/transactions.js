@@ -1,7 +1,7 @@
 import api from './api'
 
-export const getTransactions = async () => {
-  const res = await api.get('/transactions')
+export const getTransactions = async (params = {}) => {
+  const res = await api.get('/transactions', { params })
   return {
     success: res.data?.success === true,
     message: res.data?.message,

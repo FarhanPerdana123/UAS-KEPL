@@ -8,6 +8,43 @@
       </button>
     </div>
 
+    <!-- Search & Filter -->
+    <div class="row mb-3 g-2">
+      <div class="col-md-4">
+        <div class="input-group">
+          <input 
+            type="text" 
+            v-model="searchQuery"
+            @keyup.enter="handleSearch"
+            class="form-control" 
+            placeholder="Search by name or supplier..."
+          >
+          <button class="btn btn-outline-secondary" @click="clearSearch" v-if="searchQuery">
+            <i class="fas fa-times"></i>
+          </button>
+          <button class="btn btn-primary" @click="handleSearch">
+            <i class="fas fa-search"></i> Search
+          </button>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <select class="form-select" v-model="filters.supplier_id" @change="handleSearch">
+          <option value="">Filter by Supplier</option>
+          <option v-for="supplier in suppliers" :key="supplier.id" :value="supplier.id">
+            {{ supplier.name }}
+          </option>
+        </select>
+      </div>
+      <div class="col-md-3">
+        <select class="form-select" v-model="filters.gudang_id" @change="handleSearch">
+          <option value="">Filter by Gudang</option>
+          <option v-for="gudang in gudangs" :key="gudang.id" :value="gudang.id">
+            {{ gudang.name }}
+          </option>
+        </select>
+      </div>
+    </div>
+
     <!-- Products Table -->
     <div class="row">
       <div class="col-12">
@@ -57,6 +94,31 @@
                 </tbody>
               </table>
             </div>
+
+            <!-- Pagination -->
+            <div class="d-flex justify-content-between align-items-center mt-3" v-if="totalPages > 1">
+              <div>
+                <span class="text-muted">Page {{ currentPage }} of {{ totalPages }}</span>
+              </div>
+              <nav>
+                <ul class="pagination mb-0">
+                  <li class="page-item" :class="{ disabled: currentPage === 1 }">
+                    <a class="page-link" href="#" @click.prevent="changePage(currentPage - 1)">Previous</a>
+                  </li>
+                  <li 
+                    v-for="page in totalPages" 
+                    :key="page" 
+                    class="page-item" 
+                    :class="{ active: currentPage === page }"
+                  >
+                    <a class="page-link" href="#" @click.prevent="changePage(page)">{{ page }}</a>
+                  </li>
+                  <li class="page-item" :class="{ disabled: currentPage === totalPages }">
+                    <a class="page-link" href="#" @click.prevent="changePage(currentPage + 1)">Next</a>
+                  </li>
+                </ul>
+              </nav>
+            </div>
           </div>
         </div>
       </div>
@@ -64,7 +126,6 @@
 
     <!-- Product Modal -->
     <div class="modal fade" :class="{ show: showModal }" :style="{ display: showModal ? 'block' : 'none' }" tabindex="-1">
-      <div class="modal-backdrop fade" :class="{ show: showModal }" @click="closeModal"></div>
       <div class="modal-dialog">
         <div class="modal-content">
           <div class="modal-header">
@@ -81,6 +142,7 @@
                   class="form-control" 
                   id="name" 
                   required
+                  maxlength="255"
                   :class="{ 'is-invalid': errors.name }"
                 >
                 <div v-if="errors.name" class="invalid-feedback">{{ errors.name[0] }}</div>
@@ -90,11 +152,12 @@
                 <label for="buyprice" class="form-label">Buy Price *</label>
                 <input 
                   type="number" 
-                  v-model="form.buyprice"
+                  v-model.number="form.buyprice"
                   class="form-control" 
                   id="buyprice" 
                   required
                   min="0"
+                  step="1"
                   :class="{ 'is-invalid': errors.buyprice }"
                 >
                 <div v-if="errors.buyprice" class="invalid-feedback">{{ errors.buyprice[0] }}</div>
@@ -104,11 +167,12 @@
                 <label for="sellprice" class="form-label">Sell Price *</label>
                 <input 
                   type="number" 
-                  v-model="form.sellprice"
+                  v-model.number="form.sellprice"
                   class="form-control" 
                   id="sellprice" 
                   required
                   min="0"
+                  step="1"
                   :class="{ 'is-invalid': errors.sellprice }"
                 >
                 <div v-if="errors.sellprice" class="invalid-feedback">{{ errors.sellprice[0] }}</div>
@@ -118,11 +182,12 @@
                 <label for="stock" class="form-label">Stock *</label>
                 <input 
                   type="number" 
-                  v-model="form.stock"
+                  v-model.number="form.stock"
                   class="form-control" 
                   id="stock" 
                   required
                   min="0"
+                  step="1"
                   :class="{ 'is-invalid': errors.stock }"
                 >
                 <div v-if="errors.stock" class="invalid-feedback">{{ errors.stock[0] }}</div>
@@ -156,6 +221,9 @@
         </div>
       </div>
     </div>
+
+    <!-- Modal Backdrop -->
+    <div v-if="showModal" class="modal-backdrop fade show" @click="closeModal"></div>
   </div>
 </template>
 
@@ -163,6 +231,7 @@
 import { ref, onMounted, computed, inject } from 'vue'
 import { getProducts, getProduct, createProduct, updateProduct, deleteProduct } from '@/services/products'
 import { getSuppliers } from '@/services/suppliers'
+import gudangsService from '@/services/gudangs'
 
 export default {
   name: 'ProductsList',
@@ -171,11 +240,21 @@ export default {
 
     const products = ref([])
     const suppliers = ref([])
+    const gudangs = ref([])
     const loading = ref(false)
     const showModal = ref(false)
     const submitting = ref(false)
     const editingId = ref(null)
     const errors = ref({})
+    const searchQuery = ref('')
+    const currentPage = ref(1)
+    const totalPages = ref(1)
+    const perPage = ref(10)
+    const totalRecords = ref(0)
+    const filters = ref({
+      supplier_id: '',
+      gudang_id: ''
+    })
 
     const form = ref({
       name: '',
@@ -192,15 +271,61 @@ export default {
     const loadProducts = async () => {
       try {
         loading.value = true
-        const response = await getProducts()
+        const params = {
+          page: currentPage.value,
+          per_page: perPage.value
+        }
+        if (searchQuery.value) {
+          params.search = searchQuery.value
+        }
+        if (filters.value.supplier_id) {
+          params.supplier_id = filters.value.supplier_id
+        }
+        if (filters.value.gudang_id) {
+          params.gudang_id = filters.value.gudang_id
+        }
+
+        const response = await getProducts(params)
         if (response.success) {
-          products.value = response.data
+          const data = response.data
+          if (data.data && Array.isArray(data.data)) {
+            products.value = data.data
+            totalPages.value = data.last_page || 1
+            currentPage.value = data.current_page || 1
+            totalRecords.value = data.total || 0
+          } else if (Array.isArray(data)) {
+            products.value = data
+            totalRecords.value = data.length
+          } else {
+            products.value = []
+            totalRecords.value = 0
+          }
         }
       } catch (error) {
         console.error('Error loading products:', error)
         showAlert('Error loading products: ' + error.message, 'danger')
       } finally {
         loading.value = false
+      }
+    }
+
+    const handleSearch = () => {
+      currentPage.value = 1
+      loadProducts()
+    }
+
+    const clearSearch = () => {
+      searchQuery.value = ''
+      filters.value.supplier_id = ''
+      filters.value.gudang_id = ''
+      currentPage.value = 1
+      loadProducts()
+    }
+
+    const changePage = (page) => {
+      if (page >= 1 && page <= totalPages.value) {
+        currentPage.value = page
+        loadProducts()
       }
     }
 
@@ -213,6 +338,25 @@ export default {
       } catch (error) {
         console.error('Error loading suppliers:', error)
         showAlert('Error loading suppliers: ' + error.message, 'danger')
+      }
+    }
+
+    const loadGudangs = async () => {
+      try {
+        const response = await gudangsService.getAll({ per_page: 100 })
+        if (response.data?.success) {
+          const data = response.data.data
+          if (data?.data && Array.isArray(data.data)) {
+            gudangs.value = data.data
+          } else if (Array.isArray(data)) {
+            gudangs.value = data
+          } else {
+            gudangs.value = []
+          }
+        }
+      } catch (error) {
+        console.error('Error loading gudangs:', error)
+        showAlert('Error loading gudangs: ' + error.message, 'danger')
       }
     }
 
@@ -262,6 +406,12 @@ export default {
       try {
         submitting.value = true
         errors.value = {}
+
+        if (form.value.sellprice && form.value.buyprice && Number(form.value.sellprice) <= Number(form.value.buyprice)) {
+          errors.value.sellprice = ['Sell price must be greater than buy price']
+          submitting.value = false
+          return
+        }
 
         let response
         if (editingId.value) {
@@ -313,25 +463,35 @@ export default {
     }
 
     onMounted(async () => {
-      await Promise.all([loadProducts(), loadSuppliers()])
+      await Promise.all([loadProducts(), loadSuppliers(), loadGudangs()])
     })
 
     return {
       products,
       suppliers,
+      gudangs,
       loading,
       showModal,
       submitting,
       modalTitle,
       form,
       errors,
+      searchQuery,
+      currentPage,
+      totalPages,
+      totalRecords,
+      perPage,
+      filters,
       openCreateModal,
       editProduct,
       closeModal,
       submitForm,
       deleteProduct: deleteProductHandler,
       formatDate,
-      formatPrice
+      formatPrice,
+      handleSearch,
+      clearSearch,
+      changePage
     }
   }
 }
@@ -339,7 +499,15 @@ export default {
 
 <style scoped>
 .modal {
-  background: rgba(0, 0, 0, 0.5);
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1050;
+  width: 100%;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  outline: 0;
 }
 .modal.show {
   display: block !important;
