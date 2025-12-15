@@ -12,9 +12,22 @@ class SupplierController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $suppliers = Supplier::with('products')->get();
+        $query = Supplier::with('products');
+
+        // Search functionality
+        if ($request->has('search') && $request->search != '') {
+            $search = $request->search;
+            $query->where(function($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('productAvailable', 'like', "%{$search}%");
+            });
+        }
+
+        // Pagination
+        $perPage = $request->get('per_page', 10);
+        $suppliers = $query->paginate($perPage);
 
         return response()->json([
             'success' => true,
@@ -30,8 +43,14 @@ class SupplierController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
-            'productAvailable' => 'required|string|max:255',
-            'telephoneNumber' => 'required|string|max:255'
+            'productAvailable' => 'required|string|max:500',
+            'telephoneNumber' => ['required', 'string', 'min:10', 'max:20', 'regex:/^[0-9\-\+\(\)\ ]+$/']
+        ], [
+            'name.required' => 'Supplier name is required',
+            'productAvailable.required' => 'Product available is required',
+            'telephoneNumber.required' => 'Telephone number is required',
+            'telephoneNumber.regex' => 'Telephone number format is invalid',
+            'telephoneNumber.min' => 'Telephone number must be at least 10 characters'
         ]);
 
         if ($validator->fails()) {
@@ -88,8 +107,10 @@ class SupplierController extends Controller
 
         $validator = Validator::make($request->all(), [
             'name' => 'sometimes|required|string|max:255',
-            'productAvailable' => 'sometimes|required|string|max:255',
-            'telephoneNumber' => 'sometimes|required|string|max:255'
+            'productAvailable' => 'sometimes|required|string|max:500',
+            'telephoneNumber' => ['sometimes', 'required', 'string', 'min:10', 'max:20', 'regex:/^[0-9\-\+\(\)\ ]+$/']
+        ], [
+            'telephoneNumber.regex' => 'Telephone number format is invalid'
         ]);
 
         if ($validator->fails()) {
