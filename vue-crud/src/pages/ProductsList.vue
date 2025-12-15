@@ -19,7 +19,7 @@
             class="form-control" 
             placeholder="Search by name or supplier..."
           >
-          <button class="btn btn-outline-secondary" @click="clearSearch" v-if="searchQuery">
+          <button class="btn btn-outline-secondary" @click="clearSearch" v-if="searchQuery || filters.supplier_id || filters.product_name">
             <i class="fas fa-times"></i>
           </button>
           <button class="btn btn-primary" @click="handleSearch">
@@ -30,16 +30,16 @@
       <div class="col-md-3">
         <select class="form-select" v-model="filters.supplier_id" @change="handleSearch">
           <option value="">Filter by Supplier</option>
-          <option v-for="supplier in suppliers" :key="supplier.id" :value="supplier.id">
+          <option v-for="supplier in supplierOptions" :key="supplier.id" :value="supplier.id">
             {{ supplier.name }}
           </option>
         </select>
       </div>
       <div class="col-md-3">
-        <select class="form-select" v-model="filters.gudang_id" @change="handleSearch">
-          <option value="">Filter by Gudang</option>
-          <option v-for="gudang in gudangs" :key="gudang.id" :value="gudang.id">
-            {{ gudang.name }}
+        <select class="form-select" v-model="filters.product_name" @change="handleProductNameFilter">
+          <option value="">Filter by Product Name</option>
+          <option v-for="name in productNameOptions" :key="name" :value="name">
+            {{ name }}
           </option>
         </select>
       </div>
@@ -74,19 +74,19 @@
                   <tr v-else-if="products.length === 0">
                     <td colspan="8" class="text-center">No products found</td>
                   </tr>
-                  <tr v-for="product in products" :key="product.id" v-else>
-                    <td>{{ product.id }}</td>
-                    <td>{{ product.name }}</td>
-                    <td>{{ formatPrice(product.buyprice) }}</td>
-                    <td>{{ formatPrice(product.sellprice) }}</td>
-                    <td>{{ product.stock }}</td>
-                    <td>{{ product.supplier ? product.supplier.name : 'No Supplier' }}</td>
-                    <td>{{ formatDate(product.created_at) }}</td>
+                  <tr v-for="(product, idx) in products" :key="product?.id ?? product?.name ?? idx" v-else>
+                    <td>{{ product?.id ?? '-' }}</td>
+                    <td>{{ product?.name ?? '-' }}</td>
+                    <td>{{ formatPrice(product?.buyprice) }}</td>
+                    <td>{{ formatPrice(product?.sellprice) }}</td>
+                    <td>{{ product?.stock ?? 0 }}</td>
+                    <td>{{ product?.supplier ? product.supplier.name : 'No Supplier' }}</td>
+                    <td>{{ formatDate(product?.created_at) }}</td>
                     <td class="table-actions">
-                      <button class="btn btn-sm btn-warning me-2" @click="editProduct(product.id)">
+                      <button class="btn btn-sm btn-warning me-2" @click="editProduct(product?.id)">
                         <i class="fas fa-edit"></i>
                       </button>
-                      <button class="btn btn-sm btn-danger" @click="deleteProduct(product.id)">
+                      <button class="btn btn-sm btn-danger" @click="deleteProduct(product?.id)">
                         <i class="fas fa-trash"></i>
                       </button>
                     </td>
@@ -203,7 +203,7 @@
                   :class="{ 'is-invalid': errors.supplier_id }"
                 >
                   <option value="">Select Supplier...</option>
-                  <option v-for="supplier in suppliers" :key="supplier.id" :value="supplier.id">
+                  <option v-for="supplier in supplierOptions" :key="supplier.id" :value="supplier.id">
                     {{ supplier.name }}
                   </option>
                 </select>
@@ -241,6 +241,7 @@ export default {
     const products = ref([])
     const suppliers = ref([])
     const gudangs = ref([])
+    const productNameOptions = ref([])
     const loading = ref(false)
     const showModal = ref(false)
     const submitting = ref(false)
@@ -253,7 +254,7 @@ export default {
     const totalRecords = ref(0)
     const filters = ref({
       supplier_id: '',
-      gudang_id: ''
+      product_name: ''
     })
 
     const form = ref({
@@ -268,6 +269,13 @@ export default {
       return editingId.value ? 'Edit Product' : 'Add Product'
     })
 
+    const supplierOptions = computed(() => {
+      const list = Array.isArray(suppliers.value) ? suppliers.value : []
+      return list.filter(
+        supplier => supplier && supplier.id !== null && supplier.id !== undefined
+      )
+    })
+
     const loadProducts = async () => {
       try {
         loading.value = true
@@ -275,31 +283,48 @@ export default {
           page: currentPage.value,
           per_page: perPage.value
         }
+        const searchParts = []
         if (searchQuery.value) {
-          params.search = searchQuery.value
+          searchParts.push(searchQuery.value)
+        }
+        if (filters.value.product_name) {
+          searchParts.push(filters.value.product_name)
+        }
+        if (searchParts.length) {
+          params.search = searchParts.join(' ')
         }
         if (filters.value.supplier_id) {
           params.supplier_id = filters.value.supplier_id
         }
-        if (filters.value.gudang_id) {
-          params.gudang_id = filters.value.gudang_id
-        }
 
         const response = await getProducts(params)
         if (response.success) {
-          const data = response.data
-          if (data.data && Array.isArray(data.data)) {
-            products.value = data.data
-            totalPages.value = data.last_page || 1
-            currentPage.value = data.current_page || 1
-            totalRecords.value = data.total || 0
-          } else if (Array.isArray(data)) {
-            products.value = data
-            totalRecords.value = data.length
-          } else {
-            products.value = []
-            totalRecords.value = 0
+          const payload = response.data
+          let dataArray = []
+          if (payload.data && Array.isArray(payload.data.data)) {
+            dataArray = payload.data.data
+            totalPages.value = payload.data.last_page || 1
+            currentPage.value = payload.data.current_page || 1
+            totalRecords.value = payload.data.total || 0
+          } else if (payload.data && Array.isArray(payload.data)) {
+            dataArray = payload.data
+            totalRecords.value = payload.data.length || 0
           }
+
+          // guard against null entries
+          dataArray = (dataArray || []).filter(item => item && (item.id != null || item.name))
+          products.value = dataArray
+          buildProductNameOptions(dataArray)
+
+          if (!dataArray.length) {
+            productNameOptions.value = []
+          }
+        } else {
+          products.value = []
+          productNameOptions.value = []
+          totalPages.value = 1
+          currentPage.value = 1
+          totalRecords.value = 0
         }
       } catch (error) {
         console.error('Error loading products:', error)
@@ -316,8 +341,8 @@ export default {
 
     const clearSearch = () => {
       searchQuery.value = ''
+      filters.value.product_name = ''
       filters.value.supplier_id = ''
-      filters.value.gudang_id = ''
       currentPage.value = 1
       loadProducts()
     }
@@ -331,9 +356,18 @@ export default {
 
     const loadSuppliers = async () => {
       try {
-        const response = await getSuppliers()
+        const response = await getSuppliers({ per_page: 100 })
         if (response.success) {
-          suppliers.value = response.data
+          const data = response.data
+          if (data?.data && Array.isArray(data.data)) {
+            suppliers.value = data.data
+          } else if (Array.isArray(data)) {
+            suppliers.value = data
+          } else {
+            suppliers.value = []
+          }
+        } else {
+          suppliers.value = []
         }
       } catch (error) {
         console.error('Error loading suppliers:', error)
@@ -360,6 +394,22 @@ export default {
       }
     }
 
+    const buildProductNameOptions = (list) => {
+      const set = new Set()
+      list.forEach(item => {
+        if (item?.name) {
+          set.add(item.name)
+        }
+      })
+      productNameOptions.value = Array.from(set)
+    }
+
+    const handleProductNameFilter = () => {
+      // when selecting from dropdown, apply as search
+      currentPage.value = 1
+      loadProducts()
+    }
+
     const openCreateModal = () => {
       editingId.value = null
       form.value = {
@@ -375,6 +425,9 @@ export default {
     }
 
     const editProduct = async (id) => {
+      if (id === null || id === undefined) {
+        return
+      }
       try {
         const response = await getProduct(id)
         if (response.success) {
@@ -438,6 +491,9 @@ export default {
     }
 
     const deleteProductHandler = async (id) => {
+      if (id === null || id === undefined) {
+        return
+      }
       if (confirm('Are you sure you want to delete this product?')) {
         try {
           const response = await deleteProduct(id)
@@ -469,6 +525,7 @@ export default {
     return {
       products,
       suppliers,
+      supplierOptions,
       gudangs,
       loading,
       showModal,
@@ -482,6 +539,7 @@ export default {
       totalRecords,
       perPage,
       filters,
+      productNameOptions,
       openCreateModal,
       editProduct,
       closeModal,
@@ -491,7 +549,8 @@ export default {
       formatPrice,
       handleSearch,
       clearSearch,
-      changePage
+      changePage,
+      handleProductNameFilter
     }
   }
 }

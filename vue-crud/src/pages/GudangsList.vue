@@ -8,9 +8,9 @@
       </button>
     </div>
 
-    <!-- Search Bar -->
+    <!-- Search -->
     <div class="row mb-3">
-      <div class="col-md-6">
+      <div class="col-md-6 col-lg-5">
         <div class="input-group">
           <input 
             type="text" 
@@ -182,6 +182,7 @@ export default {
     const showAlert = inject('showAlert')
 
     const gudangs = ref([])
+    const products = ref([])
     const loading = ref(false)
     const showModal = ref(false)
     const submitting = ref(false)
@@ -192,6 +193,7 @@ export default {
     const totalPages = ref(1)
     const perPage = ref(10)
     const totalRecords = ref(0)
+    const filters = ref({})
 
     const form = ref({
       name: '',
@@ -213,22 +215,24 @@ export default {
         if (searchQuery.value) {
           params.search = searchQuery.value
         }
+        // no product filter
         const response = await gudangsService.getAll(params)
         if (response.data.success) {
-          const data = response.data.data
+          let data = response.data.data
           // Handle Laravel pagination structure
           if (data.data && Array.isArray(data.data)) {
-            gudangs.value = data.data
-            totalPages.value = data.last_page || 1
-            currentPage.value = data.current_page || 1
-            totalRecords.value = data.total || 0
+            data = data.data
+            totalPages.value = response.data.data.last_page || 1
+            currentPage.value = response.data.data.current_page || 1
+            totalRecords.value = response.data.data.total || 0
           } else if (Array.isArray(data)) {
-            gudangs.value = data
             totalRecords.value = data.length
           } else {
-            gudangs.value = []
+            data = []
             totalRecords.value = 0
           }
+
+          gudangs.value = data
         }
       } catch (error) {
         console.error('Error loading gudangs:', error)

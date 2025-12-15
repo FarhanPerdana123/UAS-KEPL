@@ -8,9 +8,9 @@
       </button>
     </div>
 
-    <!-- Search Bar -->
-    <div class="row mb-3">
-      <div class="col-md-6">
+    <!-- Search & Filter -->
+    <div class="row mb-3 g-2">
+      <div class="col-md-6 col-lg-5">
         <div class="input-group">
           <input 
             type="text" 
@@ -19,13 +19,21 @@
             class="form-control" 
             placeholder="Search by name or description..."
           >
-          <button class="btn btn-outline-secondary" @click="clearSearch" v-if="searchQuery">
+          <button class="btn btn-outline-secondary" @click="clearSearch" v-if="searchQuery || filters.category_name">
             <i class="fas fa-times"></i>
           </button>
           <button class="btn btn-primary" @click="handleSearch">
             <i class="fas fa-search"></i> Search
           </button>
         </div>
+      </div>
+      <div class="col-md-4 col-lg-3">
+        <select class="form-select" v-model="filters.category_name" @change="handleSearch">
+          <option value="">Filter by Category</option>
+          <option v-for="option in categoryFilterOptions" :key="option" :value="option">
+            {{ option }}
+          </option>
+        </select>
       </div>
     </div>
 
@@ -196,6 +204,10 @@ export default {
     const totalPages = ref(1)
     const perPage = ref(10)
     const totalRecords = ref(0)
+    const filters = ref({
+      category_name: ''
+    })
+    const categoryFilterOptions = ref([])
 
     const form = ref({
       name: '',
@@ -214,8 +226,11 @@ export default {
           page: currentPage.value,
           per_page: perPage.value
         }
-        if (searchQuery.value) {
-          params.search = searchQuery.value
+        if (searchQuery.value || filters.value.category_name) {
+          const parts = []
+          if (searchQuery.value) parts.push(searchQuery.value)
+          if (filters.value.category_name) parts.push(filters.value.category_name)
+          params.search = parts.join(' ')
         }
         const response = await categoriesService.getAll(params)
         if (response.data.success) {
@@ -226,12 +241,15 @@ export default {
             totalPages.value = data.last_page || 1
             currentPage.value = data.current_page || 1
             totalRecords.value = data.total || 0
+            buildCategoryFilterOptions(data.data)
           } else if (Array.isArray(data)) {
             categories.value = data
             totalRecords.value = data.length
+            buildCategoryFilterOptions(data)
           } else {
             categories.value = []
             totalRecords.value = 0
+            categoryFilterOptions.value = []
           }
         }
       } catch (error) {
@@ -244,7 +262,7 @@ export default {
 
     const loadProducts = async () => {
       try {
-        const response = await getProducts()
+        const response = await getProducts({ per_page: 100 })
         if (response.success) {
           // Handle pagination structure from products API
           const data = response.data
@@ -262,6 +280,16 @@ export default {
       }
     }
 
+    const buildCategoryFilterOptions = (list) => {
+      const set = new Set()
+      list.forEach(item => {
+        if (item?.name) {
+          set.add(item.name)
+        }
+      })
+      categoryFilterOptions.value = Array.from(set)
+    }
+
     const handleSearch = () => {
       currentPage.value = 1
       loadCategories()
@@ -269,6 +297,7 @@ export default {
 
     const clearSearch = () => {
       searchQuery.value = ''
+      filters.value.category_name = ''
       currentPage.value = 1
       loadCategories()
     }
@@ -385,6 +414,8 @@ export default {
       totalPages,
       totalRecords,
       perPage,
+      filters,
+      categoryFilterOptions,
       openCreateModal,
       editCategory,
       closeModal,
