@@ -228,6 +228,7 @@ export default {
     const showAlert = inject('showAlert')
 
     const transactions = ref([])
+    const allTransactions = ref([])
     const products = ref([])
     const loading = ref(false)
     const showModal = ref(false)
@@ -237,11 +238,12 @@ export default {
     const searchQuery = ref('')
     const currentPage = ref(1)
     const totalPages = ref(1)
-    const perPage = ref(10)
+    const perPage = ref(5)
     const totalRecords = ref(0)
     const filters = ref({
       product_id: ''
     })
+    const serverPaginated = ref(false)
 
     const form = ref({
       product_id: '',
@@ -254,6 +256,17 @@ export default {
     const modalTitle = computed(() => {
       return editingId.value ? 'Edit Transaction' : 'Add Transaction'
     })
+
+    const applyLocalPagination = () => {
+      const source = allTransactions.value
+      totalRecords.value = source.length
+      totalPages.value = Math.max(1, Math.ceil(source.length / perPage.value)) || 1
+      if (currentPage.value > totalPages.value) {
+        currentPage.value = totalPages.value
+      }
+      const start = (currentPage.value - 1) * perPage.value
+      transactions.value = source.slice(start, start + perPage.value)
+    }
 
     const loadTransactions = async () => {
       try {
@@ -272,21 +285,42 @@ export default {
 
         const response = await getTransactions(params)
         if (response.success) {
-          const data = response.data
-          if (data?.data && Array.isArray(data.data)) {
-            transactions.value = data.data.filter(Boolean)
-            totalPages.value = data.last_page || 1
-            currentPage.value = data.current_page || 1
-            totalRecords.value = data.total || 0
-          } else if (Array.isArray(data)) {
-            transactions.value = data.filter(Boolean)
-            totalRecords.value = data.length
+          const payload = response.data
+          let dataArray = []
+          serverPaginated.value = false
+          allTransactions.value = []
+
+          if (payload?.data && Array.isArray(payload.data)) {
+            dataArray = payload.data.filter(Boolean)
+            serverPaginated.value = true
+            totalPages.value = payload.last_page || 1
+            currentPage.value = payload.current_page || 1
+            totalRecords.value = payload.total ?? dataArray.length ?? 0
+          } else if (Array.isArray(payload)) {
+            dataArray = payload.filter(Boolean)
+          }
+
+          if (serverPaginated.value) {
+            transactions.value = dataArray
           } else {
+            allTransactions.value = dataArray
+            applyLocalPagination()
+          }
+
+          if (!dataArray.length) {
             transactions.value = []
+            allTransactions.value = []
             totalRecords.value = 0
+            totalPages.value = 1
+            currentPage.value = 1
           }
         } else {
           transactions.value = []
+          allTransactions.value = []
+          totalRecords.value = 0
+          totalPages.value = 1
+          currentPage.value = 1
+          serverPaginated.value = false
         }
       } catch (error) {
         console.error('Error loading transactions:', error)
@@ -312,7 +346,11 @@ export default {
     const changePage = (page) => {
       if (page >= 1 && page <= totalPages.value) {
         currentPage.value = page
-        loadTransactions()
+        if (serverPaginated.value) {
+          loadTransactions()
+        } else {
+          applyLocalPagination()
+        }
       }
     }
 

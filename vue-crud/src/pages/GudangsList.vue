@@ -182,7 +182,7 @@ export default {
     const showAlert = inject('showAlert')
 
     const gudangs = ref([])
-    const products = ref([])
+    const allGudangs = ref([])
     const loading = ref(false)
     const showModal = ref(false)
     const submitting = ref(false)
@@ -191,9 +191,10 @@ export default {
     const searchQuery = ref('')
     const currentPage = ref(1)
     const totalPages = ref(1)
-    const perPage = ref(10)
+    const perPage = ref(5)
     const totalRecords = ref(0)
     const filters = ref({})
+    const serverPaginated = ref(false)
 
     const form = ref({
       name: '',
@@ -204,6 +205,17 @@ export default {
     const modalTitle = computed(() => {
       return editingId.value ? 'Edit Gudang' : 'Add Gudang'
     })
+
+    const applyLocalPagination = () => {
+      const total = allGudangs.value.length
+      totalRecords.value = total
+      totalPages.value = Math.max(1, Math.ceil(total / perPage.value)) || 1
+      if (currentPage.value > totalPages.value) {
+        currentPage.value = totalPages.value
+      }
+      const start = (currentPage.value - 1) * perPage.value
+      gudangs.value = allGudangs.value.slice(start, start + perPage.value)
+    }
 
     const loadGudangs = async () => {
       try {
@@ -219,25 +231,34 @@ export default {
         const response = await gudangsService.getAll(params)
         if (response.data.success) {
           let data = response.data.data
-          // Handle Laravel pagination structure
-          if (data.data && Array.isArray(data.data)) {
-            data = data.data
-            totalPages.value = response.data.data.last_page || 1
-            currentPage.value = response.data.data.current_page || 1
-            totalRecords.value = response.data.data.total || 0
-          } else if (Array.isArray(data)) {
-            totalRecords.value = data.length
-          } else {
-            data = []
-            totalRecords.value = 0
-          }
+          serverPaginated.value = false
+          allGudangs.value = []
 
-          gudangs.value = data
+          // Handle Laravel pagination structure
+          if (data?.data && Array.isArray(data.data)) {
+            serverPaginated.value = true
+            gudangs.value = data.data
+            totalPages.value = data.last_page || 1
+            currentPage.value = data.current_page || 1
+            totalRecords.value = data.total || data.data.length || 0
+          } else if (Array.isArray(data)) {
+            allGudangs.value = data
+            applyLocalPagination()
+          } else {
+            gudangs.value = []
+            totalRecords.value = 0
+            totalPages.value = 1
+            currentPage.value = 1
+          }
         }
       } catch (error) {
         console.error('Error loading gudangs:', error)
         showAlert('Error loading gudangs: ' + error.message, 'danger')
         gudangs.value = []
+        allGudangs.value = []
+        totalRecords.value = 0
+        totalPages.value = 1
+        currentPage.value = 1
       } finally {
         loading.value = false
       }
@@ -257,7 +278,11 @@ export default {
     const changePage = (page) => {
       if (page >= 1 && page <= totalPages.value) {
         currentPage.value = page
-        loadGudangs()
+        if (serverPaginated.value) {
+          loadGudangs()
+        } else {
+          applyLocalPagination()
+        }
       }
     }
 

@@ -193,6 +193,7 @@ export default {
     const showAlert = inject('showAlert')
 
     const suppliers = ref([])
+    const allSuppliers = ref([])
     const loading = ref(false)
     const showModal = ref(false)
     const submitting = ref(false)
@@ -201,10 +202,11 @@ export default {
     const searchQuery = ref('')
     const currentPage = ref(1)
     const totalPages = ref(1)
-    const perPage = ref(10)
+    const perPage = ref(5)
     const totalRecords = ref(0)
     const productFilter = ref('')
     const productFilterOptions = ref([])
+    const serverPaginated = ref(false)
 
     const form = ref({
       name: '',
@@ -215,6 +217,18 @@ export default {
     const modalTitle = computed(() => {
       return editingId.value ? 'Edit Supplier' : 'Add Supplier'
     })
+
+    const applyLocalPagination = () => {
+      const source = allSuppliers.value
+      totalRecords.value = source.length
+      totalPages.value = Math.max(1, Math.ceil(source.length / perPage.value)) || 1
+      if (currentPage.value > totalPages.value) {
+        currentPage.value = totalPages.value
+      }
+      const start = (currentPage.value - 1) * perPage.value
+      suppliers.value = source.slice(start, start + perPage.value)
+      buildProductFilterOptions(source)
+    }
 
     const loadSuppliers = async () => {
       try {
@@ -233,19 +247,24 @@ export default {
         const response = await getSuppliers(params)
         if (response.success) {
           const data = response.data
+          serverPaginated.value = false
+          allSuppliers.value = []
           if (data.data && Array.isArray(data.data)) {
             suppliers.value = data.data
+            serverPaginated.value = true
             totalPages.value = data.last_page || 1
             currentPage.value = data.current_page || 1
-            totalRecords.value = data.total || 0
+            totalRecords.value = data.total || data.data.length || 0
             buildProductFilterOptions(data.data)
           } else if (Array.isArray(data)) {
-            suppliers.value = data
-            totalRecords.value = data.length
-            buildProductFilterOptions(data)
+            allSuppliers.value = data
+            applyLocalPagination()
           } else {
             suppliers.value = []
+            allSuppliers.value = []
             totalRecords.value = 0
+            totalPages.value = 1
+            currentPage.value = 1
             productFilterOptions.value = []
           }
         }
@@ -272,7 +291,11 @@ export default {
     const changePage = (page) => {
       if (page >= 1 && page <= totalPages.value) {
         currentPage.value = page
-        loadSuppliers()
+        if (serverPaginated.value) {
+          loadSuppliers()
+        } else {
+          applyLocalPagination()
+        }
       }
     }
 

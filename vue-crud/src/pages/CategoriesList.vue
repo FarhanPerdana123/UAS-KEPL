@@ -193,6 +193,7 @@ export default {
     const showAlert = inject('showAlert')
 
     const categories = ref([])
+    const allCategories = ref([])
     const products = ref([])
     const loading = ref(false)
     const showModal = ref(false)
@@ -202,12 +203,13 @@ export default {
     const searchQuery = ref('')
     const currentPage = ref(1)
     const totalPages = ref(1)
-    const perPage = ref(10)
+    const perPage = ref(5)
     const totalRecords = ref(0)
     const filters = ref({
       category_name: ''
     })
     const categoryFilterOptions = ref([])
+    const serverPaginated = ref(false)
 
     const form = ref({
       name: '',
@@ -218,6 +220,18 @@ export default {
     const modalTitle = computed(() => {
       return editingId.value ? 'Edit Category' : 'Add Category'
     })
+
+    const applyLocalPagination = () => {
+      const source = allCategories.value
+      totalRecords.value = source.length
+      totalPages.value = Math.max(1, Math.ceil(source.length / perPage.value)) || 1
+      if (currentPage.value > totalPages.value) {
+        currentPage.value = totalPages.value
+      }
+      const start = (currentPage.value - 1) * perPage.value
+      categories.value = source.slice(start, start + perPage.value)
+      buildCategoryFilterOptions(source)
+    }
 
     const loadCategories = async () => {
       try {
@@ -235,19 +249,22 @@ export default {
         const response = await categoriesService.getAll(params)
         if (response.data.success) {
           const data = response.data.data
+          serverPaginated.value = false
+          allCategories.value = []
           // Handle Laravel pagination structure
           if (data.data && Array.isArray(data.data)) {
             categories.value = data.data
+            serverPaginated.value = true
             totalPages.value = data.last_page || 1
             currentPage.value = data.current_page || 1
             totalRecords.value = data.total || 0
             buildCategoryFilterOptions(data.data)
           } else if (Array.isArray(data)) {
-            categories.value = data
-            totalRecords.value = data.length
-            buildCategoryFilterOptions(data)
+            allCategories.value = data
+            applyLocalPagination()
           } else {
             categories.value = []
+            allCategories.value = []
             totalRecords.value = 0
             categoryFilterOptions.value = []
           }
@@ -305,7 +322,11 @@ export default {
     const changePage = (page) => {
       if (page >= 1 && page <= totalPages.value) {
         currentPage.value = page
-        loadCategories()
+        if (serverPaginated.value) {
+          loadCategories()
+        } else {
+          applyLocalPagination()
+        }
       }
     }
 

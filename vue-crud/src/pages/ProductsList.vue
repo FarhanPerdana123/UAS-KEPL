@@ -209,6 +209,23 @@
                 </select>
                 <div v-if="errors.supplier_id" class="invalid-feedback">{{ errors.supplier_id[0] }}</div>
               </div>
+
+              <div class="mb-3">
+                <label for="gudang_id" class="form-label">Gudang *</label>
+                <select 
+                  v-model="form.gudang_id"
+                  class="form-control" 
+                  id="gudang_id" 
+                  required
+                  :class="{ 'is-invalid': errors.gudang_id }"
+                >
+                  <option value="">Select Gudang...</option>
+                  <option v-for="gudang in gudangOptions" :key="gudang.id" :value="gudang.id">
+                    {{ gudang.name }}
+                  </option>
+                </select>
+                <div v-if="errors.gudang_id" class="invalid-feedback">{{ errors.gudang_id[0] }}</div>
+              </div>
             </div>
             <div class="modal-footer">
               <button type="button" class="btn btn-secondary" @click="closeModal">Cancel</button>
@@ -239,6 +256,7 @@ export default {
     const showAlert = inject('showAlert')
 
     const products = ref([])
+    const allProducts = ref([])
     const suppliers = ref([])
     const gudangs = ref([])
     const productNameOptions = ref([])
@@ -250,19 +268,21 @@ export default {
     const searchQuery = ref('')
     const currentPage = ref(1)
     const totalPages = ref(1)
-    const perPage = ref(10)
+    const perPage = ref(5)
     const totalRecords = ref(0)
     const filters = ref({
       supplier_id: '',
       product_name: ''
     })
+    const serverPaginated = ref(false)
 
     const form = ref({
       name: '',
       buyprice: '',
       sellprice: '',
       stock: '',
-      supplier_id: ''
+      supplier_id: '',
+      gudang_id: ''
     })
 
     const modalTitle = computed(() => {
@@ -275,6 +295,23 @@ export default {
         supplier => supplier && supplier.id !== null && supplier.id !== undefined
       )
     })
+
+    const gudangOptions = computed(() => {
+      const list = Array.isArray(gudangs.value) ? gudangs.value : []
+      return list.filter(gudang => gudang && gudang.id !== null && gudang.id !== undefined)
+    })
+
+    const applyLocalPagination = () => {
+      const source = allProducts.value
+      totalRecords.value = source.length
+      totalPages.value = Math.max(1, Math.ceil(source.length / perPage.value)) || 1
+      if (currentPage.value > totalPages.value) {
+        currentPage.value = totalPages.value
+      }
+      const start = (currentPage.value - 1) * perPage.value
+      products.value = source.slice(start, start + perPage.value)
+      buildProductNameOptions(source)
+    }
 
     const loadProducts = async () => {
       try {
@@ -301,30 +338,44 @@ export default {
         if (response.success) {
           const payload = response.data
           let dataArray = []
-          if (payload.data && Array.isArray(payload.data.data)) {
-            dataArray = payload.data.data
-            totalPages.value = payload.data.last_page || 1
-            currentPage.value = payload.data.current_page || 1
-            totalRecords.value = payload.data.total || 0
-          } else if (payload.data && Array.isArray(payload.data)) {
+          serverPaginated.value = false
+          allProducts.value = []
+
+          if (payload && Array.isArray(payload.data)) {
             dataArray = payload.data
-            totalRecords.value = payload.data.length || 0
+            if (typeof payload.last_page !== 'undefined') {
+              serverPaginated.value = true
+              totalPages.value = payload.last_page || 1
+              currentPage.value = payload.current_page || 1
+              totalRecords.value = payload.total ?? dataArray.length ?? 0
+            }
+          } else if (Array.isArray(payload)) {
+            dataArray = payload
           }
 
-          // guard against null entries
           dataArray = (dataArray || []).filter(item => item && (item.id != null || item.name))
-          products.value = dataArray
-          buildProductNameOptions(dataArray)
+
+          if (serverPaginated.value) {
+            products.value = dataArray
+            buildProductNameOptions(dataArray)
+          } else {
+            allProducts.value = dataArray
+            applyLocalPagination()
+          }
 
           if (!dataArray.length) {
             productNameOptions.value = []
+            totalPages.value = 1
+            totalRecords.value = 0
           }
         } else {
           products.value = []
+          allProducts.value = []
           productNameOptions.value = []
           totalPages.value = 1
           currentPage.value = 1
           totalRecords.value = 0
+          serverPaginated.value = false
         }
       } catch (error) {
         console.error('Error loading products:', error)
@@ -350,7 +401,11 @@ export default {
     const changePage = (page) => {
       if (page >= 1 && page <= totalPages.value) {
         currentPage.value = page
-        loadProducts()
+        if (serverPaginated.value) {
+          loadProducts()
+        } else {
+          applyLocalPagination()
+        }
       }
     }
 
@@ -417,7 +472,8 @@ export default {
         buyprice: '',
         sellprice: '',
         stock: '',
-        supplier_id: ''
+        supplier_id: '',
+        gudang_id: ''
       }
       errors.value = {}
       showModal.value = true
@@ -438,7 +494,8 @@ export default {
             buyprice: product.buyprice,
             sellprice: product.sellprice,
             stock: product.stock,
-            supplier_id: product.supplier_id
+            supplier_id: product.supplier_id,
+            gudang_id: product.gudang_id
           }
           errors.value = {}
           showModal.value = true
@@ -527,6 +584,7 @@ export default {
       suppliers,
       supplierOptions,
       gudangs,
+      gudangOptions,
       loading,
       showModal,
       submitting,
