@@ -127,6 +127,6 @@ class AuthController extends ApiController
         $request->session()->invalidate();
         $request->session()->regenerateToken();
         
-        return redirect()->route('auth.login')->with('message', 'Successfully logged out');
+        return redirect('/login')->with('message', 'Successfully logged out');
     }
 }
