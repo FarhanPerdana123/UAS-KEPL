@@ -32,7 +32,7 @@ class GudangController extends Controller
         
         return response()->json([
             'success' => true,
-            'message' => 'Gudang list retrieved successfully',
+            'message' => 'Gudang list retrieved successfullyy',
             'data' => $gudangs
         ], 200);
     }
