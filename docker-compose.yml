@@ -57,6 +57,25 @@ services:
       - uts-kepl-network
     command: redis-server --appendonly yes
 
+  # Vue.js Frontend Application
+  node:
+    image: node:20-alpine
+    container_name: uts-kepl-node
+    restart: unless-stopped
+    working_dir: /app
+    ports:
+      - "127.0.0.1:5174:5174"
+    volumes:
+      - ./vue-crud:/app:cached
+      - /app/node_modules
+    environment:
+      - VITE_PROXY_TARGET=http://app
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 5174"
+    networks:
+      - uts-kepl-network
+    depends_on:
+      - app
+
   # cAdvisor exposes container-level metrics for Prometheus
   cadvisor:
     image: gcr.io/cadvisor/cadvisor:latest
@@ -73,6 +92,7 @@ services:
       - app
       - db
       - redis
+      - node
     networks:
       - uts-kepl-network
 

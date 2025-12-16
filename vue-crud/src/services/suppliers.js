@@ -1,7 +1,7 @@
 import api from './api'
 
-export const getSuppliers = async () => {
-  const res = await api.get('/suppliers')
+export const getSuppliers = async (params = {}) => {
+  const res = await api.get('/suppliers', { params })
   return {
     success: res.data?.success === true,
     message: res.data?.message,

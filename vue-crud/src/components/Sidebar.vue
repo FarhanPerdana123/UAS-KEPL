@@ -21,6 +21,20 @@
         </router-link>
         <router-link 
           class="nav-link" 
+          :class="{ 'active': $route.name === 'Gudangs' }" 
+          to="/gudangs"
+        >
+          <i class="fas fa-warehouse"></i> Gudangs
+        </router-link>
+        <router-link 
+          class="nav-link" 
+          :class="{ 'active': $route.name === 'Categories' }" 
+          to="/categories"
+        >
+          <i class="fas fa-tags"></i> Categories
+        </router-link>
+        <router-link 
+          class="nav-link" 
           :class="{ 'active': $route.name === 'Transactions' }" 
           to="/transactions"
         >

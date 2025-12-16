@@ -8,6 +8,35 @@
       </button>
     </div>
 
+    <!-- Search & Filters -->
+    <div class="row mb-3 g-2">
+      <div class="col-md-6 col-lg-5">
+        <div class="input-group">
+          <input 
+            type="text" 
+            v-model="searchQuery"
+            @keyup.enter="handleSearch"
+            class="form-control" 
+            placeholder="Search by product name..."
+          >
+          <button class="btn btn-outline-secondary" @click="clearSearch" v-if="searchQuery || filters.product_id">
+            <i class="fas fa-times"></i>
+          </button>
+          <button class="btn btn-primary" @click="handleSearch">
+            <i class="fas fa-search"></i> Search
+          </button>
+        </div>
+      </div>
+      <div class="col-md-3 col-lg-3">
+        <select class="form-select" v-model="filters.product_id" @change="handleSearch">
+          <option value="">Filter by Product</option>
+          <option v-for="product in products" :key="product.id" :value="product.id">
+            {{ product.name }}
+          </option>
+        </select>
+      </div>
+    </div>
+
     <!-- Transactions Table -->
     <div class="row">
       <div class="col-12">
@@ -38,26 +67,51 @@
                   <tr v-else-if="transactions.length === 0">
                     <td colspan="9" class="text-center">No transactions found</td>
                   </tr>
-                  <tr v-for="transaction in transactions" :key="transaction.id" v-else>
-                    <td>{{ transaction.id }}</td>
-                    <td>{{ transaction.product ? transaction.product.name : 'No Product' }}</td>
-                    <td>{{ formatDate(transaction.transactionDate) }}</td>
-                    <td>{{ formatPrice(transaction.price) }}</td>
-                    <td>{{ transaction.amount || 0 }}</td>
-                    <td>{{ transaction.sold || 0 }}</td>
+                  <tr v-for="transaction in transactions" :key="transaction?.id || Math.random()" v-else>
+                    <td>{{ transaction?.id ?? '-' }}</td>
+                    <td>{{ transaction?.product ? transaction.product.name : 'No Product' }}</td>
+                    <td>{{ formatDate(transaction?.transactionDate) }}</td>
+                    <td>{{ formatPrice(transaction?.price) }}</td>
+                    <td>{{ transaction?.amount ?? 0 }}</td>
+                    <td>{{ transaction?.sold ?? 0 }}</td>
                     <td>{{ calculateRemaining(transaction) }}</td>
-                    <td>{{ formatDate(transaction.created_at) }}</td>
+                    <td>{{ formatDate(transaction?.created_at) }}</td>
                     <td class="table-actions">
-                      <button class="btn btn-sm btn-warning me-2" @click="editTransaction(transaction.id)">
+                      <button class="btn btn-sm btn-warning me-2" @click="editTransaction(transaction?.id)">
                         <i class="fas fa-edit"></i>
                       </button>
-                      <button class="btn btn-sm btn-danger" @click="deleteTransaction(transaction.id)">
+                      <button class="btn btn-sm btn-danger" @click="deleteTransaction(transaction?.id)">
                         <i class="fas fa-trash"></i>
                       </button>
                     </td>
                   </tr>
                 </tbody>
               </table>
+            </div>
+
+            <!-- Pagination -->
+            <div class="d-flex justify-content-between align-items-center mt-3" v-if="totalPages > 1">
+              <div>
+                <span class="text-muted">Page {{ currentPage }} of {{ totalPages }}</span>
+              </div>
+              <nav>
+                <ul class="pagination mb-0">
+                  <li class="page-item" :class="{ disabled: currentPage === 1 }">
+                    <a class="page-link" href="#" @click.prevent="changePage(currentPage - 1)">Previous</a>
+                  </li>
+                  <li 
+                    v-for="page in totalPages" 
+                    :key="page" 
+                    class="page-item" 
+                    :class="{ active: currentPage === page }"
+                  >
+                    <a class="page-link" href="#" @click.prevent="changePage(page)">{{ page }}</a>
+                  </li>
+                  <li class="page-item" :class="{ disabled: currentPage === totalPages }">
+                    <a class="page-link" href="#" @click.prevent="changePage(currentPage + 1)">Next</a>
+                  </li>
+                </ul>
+              </nav>
             </div>
           </div>
         </div>
@@ -66,7 +120,6 @@
 
     <!-- Transaction Modal -->
     <div class="modal fade" :class="{ show: showModal }" :style="{ display: showModal ? 'block' : 'none' }" tabindex="-1">
-      <div class="modal-backdrop fade" :class="{ show: showModal }" @click="closeModal"></div>
       <div class="modal-dialog">
         <div class="modal-content">
           <div class="modal-header">
@@ -109,10 +162,11 @@
                 <label for="price" class="form-label">Price</label>
                 <input 
                   type="number" 
-                  v-model="form.price"
+                  v-model.number="form.price"
                   class="form-control" 
                   id="price" 
                   min="0"
+                  step="1"
                   :class="{ 'is-invalid': errors.price }"
                 >
                 <div v-if="errors.price" class="invalid-feedback">{{ errors.price[0] }}</div>
@@ -122,10 +176,11 @@
                 <label for="amount" class="form-label">Amount</label>
                 <input 
                   type="number" 
-                  v-model="form.amount"
+                  v-model.number="form.amount"
                   class="form-control" 
                   id="amount" 
                   min="0"
+                  step="1"
                   :class="{ 'is-invalid': errors.amount }"
                 >
                 <div v-if="errors.amount" class="invalid-feedback">{{ errors.amount[0] }}</div>
@@ -135,10 +190,11 @@
                 <label for="sold" class="form-label">Sold</label>
                 <input 
                   type="number" 
-                  v-model="form.sold"
+                  v-model.number="form.sold"
                   class="form-control" 
                   id="sold" 
                   min="0"
+                  step="1"
                   :class="{ 'is-invalid': errors.sold }"
                 >
                 <div v-if="errors.sold" class="invalid-feedback">{{ errors.sold[0] }}</div>
@@ -155,6 +211,9 @@
         </div>
       </div>
     </div>
+
+    <!-- Modal Backdrop -->
+    <div v-if="showModal" class="modal-backdrop fade show" @click="closeModal"></div>
   </div>
 </template>
 
@@ -169,12 +228,22 @@ export default {
     const showAlert = inject('showAlert')
 
     const transactions = ref([])
+    const allTransactions = ref([])
     const products = ref([])
     const loading = ref(false)
     const showModal = ref(false)
     const submitting = ref(false)
     const editingId = ref(null)
     const errors = ref({})
+    const searchQuery = ref('')
+    const currentPage = ref(1)
+    const totalPages = ref(1)
+    const perPage = ref(5)
+    const totalRecords = ref(0)
+    const filters = ref({
+      product_id: ''
+    })
+    const serverPaginated = ref(false)
 
     const form = ref({
       product_id: '',
@@ -188,12 +257,70 @@ export default {
       return editingId.value ? 'Edit Transaction' : 'Add Transaction'
     })
 
+    const applyLocalPagination = () => {
+      const source = allTransactions.value
+      totalRecords.value = source.length
+      totalPages.value = Math.max(1, Math.ceil(source.length / perPage.value)) || 1
+      if (currentPage.value > totalPages.value) {
+        currentPage.value = totalPages.value
+      }
+      const start = (currentPage.value - 1) * perPage.value
+      transactions.value = source.slice(start, start + perPage.value)
+    }
+
     const loadTransactions = async () => {
       try {
         loading.value = true
-        const response = await getTransactions()
+        const params = {
+          page: currentPage.value,
+          per_page: perPage.value
+        }
+        if (searchQuery.value) {
+          params.search = searchQuery.value
+        }
+        if (filters.value.product_id) {
+          params.product_id = filters.value.product_id
+        }
+        // no date filters
+
+        const response = await getTransactions(params)
         if (response.success) {
-          transactions.value = response.data
+          const payload = response.data
+          let dataArray = []
+          serverPaginated.value = false
+          allTransactions.value = []
+
+          if (payload?.data && Array.isArray(payload.data)) {
+            dataArray = payload.data.filter(Boolean)
+            serverPaginated.value = true
+            totalPages.value = payload.last_page || 1
+            currentPage.value = payload.current_page || 1
+            totalRecords.value = payload.total ?? dataArray.length ?? 0
+          } else if (Array.isArray(payload)) {
+            dataArray = payload.filter(Boolean)
+          }
+
+          if (serverPaginated.value) {
+            transactions.value = dataArray
+          } else {
+            allTransactions.value = dataArray
+            applyLocalPagination()
+          }
+
+          if (!dataArray.length) {
+            transactions.value = []
+            allTransactions.value = []
+            totalRecords.value = 0
+            totalPages.value = 1
+            currentPage.value = 1
+          }
+        } else {
+          transactions.value = []
+          allTransactions.value = []
+          totalRecords.value = 0
+          totalPages.value = 1
+          currentPage.value = 1
+          serverPaginated.value = false
         }
       } catch (error) {
         console.error('Error loading transactions:', error)
@@ -203,11 +330,44 @@ export default {
       }
     }
 
+    const handleSearch = () => {
+      currentPage.value = 1
+      loadTransactions()
+    }
+
+    const clearSearch = () => {
+      searchQuery.value = ''
+      filters.value.product_id = ''
+      filters.value.product_id = ''
+      currentPage.value = 1
+      loadTransactions()
+    }
+
+    const changePage = (page) => {
+      if (page >= 1 && page <= totalPages.value) {
+        currentPage.value = page
+        if (serverPaginated.value) {
+          loadTransactions()
+        } else {
+          applyLocalPagination()
+        }
+      }
+    }
+
     const loadProducts = async () => {
       try {
         const response = await getProducts()
         if (response.success) {
-          products.value = response.data
+          const data = response.data
+          if (data?.data && Array.isArray(data.data)) {
+            products.value = data.data.filter(Boolean)
+          } else if (Array.isArray(data)) {
+            products.value = data.filter(Boolean)
+          } else {
+            products.value = []
+          }
+        } else {
+          products.value = []
         }
       } catch (error) {
         console.error('Error loading products:', error)
@@ -259,6 +419,12 @@ export default {
       try {
         submitting.value = true
         errors.value = {}
+
+        if (form.value.amount !== null && form.value.sold !== null && Number(form.value.sold) > Number(form.value.amount)) {
+          errors.value.sold = ['Sold cannot exceed amount']
+          submitting.value = false
+          return
+        }
 
         const formData = {
           product_id: form.value.product_id,
@@ -334,6 +500,12 @@ export default {
       modalTitle,
       form,
       errors,
+      searchQuery,
+      currentPage,
+      totalPages,
+      totalRecords,
+      perPage,
+      filters,
       openCreateModal,
       editTransaction,
       closeModal,
@@ -341,7 +513,10 @@ export default {
       deleteTransaction: deleteTransactionHandler,
       formatDate,
       formatPrice,
-      calculateRemaining
+      calculateRemaining,
+      handleSearch,
+      clearSearch,
+      changePage
     }
   }
 }
@@ -349,7 +524,15 @@ export default {
 
 <style scoped>
 .modal {
-  background: rgba(0, 0, 0, 0.5);
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1050;
+  width: 100%;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  outline: 0;
 }
 .modal.show {
   display: block !important;
@@ -367,4 +550,3 @@ export default {
   opacity: 0.5;
 }
 </style>
-

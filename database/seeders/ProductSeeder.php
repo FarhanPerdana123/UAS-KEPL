@@ -18,7 +18,8 @@ class ProductSeeder extends Seeder
             'buyprice' => 8000000,
             'sellprice' => 10000000,
             'stock' => 15,
-            'supplier_id' => 1 // PT Supplier ABC
+            'supplier_id' => 1, // PT Supplier ABC
+            'gudang_id' => 1 // Gudang Pusat Jakarta
         ]);
 
         Product::create([
@@ -26,7 +27,8 @@ class ProductSeeder extends Seeder
             'buyprice' => 15000000,
             'sellprice' => 18000000,
             'stock' => 10,
-            'supplier_id' => 2 // CV Supplier XYZ
+            'supplier_id' => 2, // CV Supplier XYZ
+            'gudang_id' => 2 // Gudang Surabaya
         ]);
 
         Product::create([
@@ -34,7 +36,8 @@ class ProductSeeder extends Seeder
             'buyprice' => 12000000,
             'sellprice' => 15000000,
             'stock' => 8,
-            'supplier_id' => 2 // CV Supplier XYZ
+            'supplier_id' => 2, // CV Supplier XYZ
+            'gudang_id' => 1 // Gudang Pusat Jakarta
         ]);
 
         Product::create([
@@ -42,7 +45,8 @@ class ProductSeeder extends Seeder
             'buyprice' => 7000000,
             'sellprice' => 8500000,
             'stock' => 5,
-            'supplier_id' => 3 // Toko Elektronik Jaya
+            'supplier_id' => 3, // Toko Elektronik Jaya
+            'gudang_id' => 3 // Gudang Bandung
         ]);
     }
 }

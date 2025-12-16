@@ -2,6 +2,8 @@ import { createRouter, createWebHistory } from 'vue-router'
 import TransactionsList from '@/pages/TransactionsList.vue'
 import ProductsList from '@/pages/ProductsList.vue'
 import SuppliersList from '@/pages/SuppliersList.vue'
+import GudangsList from '@/pages/GudangsList.vue'
+import CategoriesList from '@/pages/CategoriesList.vue'
 import Login from '@/pages/auth/Login.vue'
 import Register from '@/pages/auth/Register.vue'
 
@@ -38,6 +40,18 @@ const routes = [
     path: '/suppliers',
     name: 'Suppliers',
     component: SuppliersList,
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/gudangs',
+    name: 'Gudangs',
+    component: GudangsList,
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/categories',
+    name: 'Categories',
+    component: CategoriesList,
     meta: { requiresAuth: true }
   }
 ]

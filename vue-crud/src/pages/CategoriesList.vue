@@ -8,9 +8,9 @@
       </button>
     </div>
 
-    <!-- Search Bar -->
-    <div class="row mb-3">
-      <div class="col-md-6">
+    <!-- Search & Filter -->
+    <div class="row mb-3 g-2">
+      <div class="col-md-6 col-lg-5">
         <div class="input-group">
           <input 
             type="text" 
@@ -19,13 +19,21 @@
             class="form-control" 
             placeholder="Search by name or description..."
           >
-          <button class="btn btn-outline-secondary" @click="clearSearch" v-if="searchQuery">
+          <button class="btn btn-outline-secondary" @click="clearSearch" v-if="searchQuery || filters.category_name">
             <i class="fas fa-times"></i>
           </button>
           <button class="btn btn-primary" @click="handleSearch">
             <i class="fas fa-search"></i> Search
           </button>
         </div>
+      </div>
+      <div class="col-md-4 col-lg-3">
+        <select class="form-select" v-model="filters.category_name" @change="handleSearch">
+          <option value="">Filter by Category</option>
+          <option v-for="option in categoryFilterOptions" :key="option" :value="option">
+            {{ option }}
+          </option>
+        </select>
       </div>
     </div>
 
@@ -185,6 +193,7 @@ export default {
     const showAlert = inject('showAlert')
 
     const categories = ref([])
+    const allCategories = ref([])
     const products = ref([])
     const loading = ref(false)
     const showModal = ref(false)
@@ -194,8 +203,13 @@ export default {
     const searchQuery = ref('')
     const currentPage = ref(1)
     const totalPages = ref(1)
-    const perPage = ref(10)
+    const perPage = ref(5)
     const totalRecords = ref(0)
+    const filters = ref({
+      category_name: ''
+    })
+    const categoryFilterOptions = ref([])
+    const serverPaginated = ref(false)
 
     const form = ref({
       name: '',
@@ -207,6 +221,18 @@ export default {
       return editingId.value ? 'Edit Category' : 'Add Category'
     })
 
+    const applyLocalPagination = () => {
+      const source = allCategories.value
+      totalRecords.value = source.length
+      totalPages.value = Math.max(1, Math.ceil(source.length / perPage.value)) || 1
+      if (currentPage.value > totalPages.value) {
+        currentPage.value = totalPages.value
+      }
+      const start = (currentPage.value - 1) * perPage.value
+      categories.value = source.slice(start, start + perPage.value)
+      buildCategoryFilterOptions(source)
+    }
+
     const loadCategories = async () => {
       try {
         loading.value = true
@@ -214,24 +240,33 @@ export default {
           page: currentPage.value,
           per_page: perPage.value
         }
-        if (searchQuery.value) {
-          params.search = searchQuery.value
+        if (searchQuery.value || filters.value.category_name) {
+          const parts = []
+          if (searchQuery.value) parts.push(searchQuery.value)
+          if (filters.value.category_name) parts.push(filters.value.category_name)
+          params.search = parts.join(' ')
         }
         const response = await categoriesService.getAll(params)
         if (response.data.success) {
           const data = response.data.data
+          serverPaginated.value = false
+          allCategories.value = []
           // Handle Laravel pagination structure
           if (data.data && Array.isArray(data.data)) {
             categories.value = data.data
+            serverPaginated.value = true
             totalPages.value = data.last_page || 1
             currentPage.value = data.current_page || 1
             totalRecords.value = data.total || 0
+            buildCategoryFilterOptions(data.data)
           } else if (Array.isArray(data)) {
-            categories.value = data
-            totalRecords.value = data.length
+            allCategories.value = data
+            applyLocalPagination()
           } else {
             categories.value = []
+            allCategories.value = []
             totalRecords.value = 0
+            categoryFilterOptions.value = []
           }
         }
       } catch (error) {
@@ -244,7 +279,7 @@ export default {
 
     const loadProducts = async () => {
       try {
-        const response = await getProducts()
+        const response = await getProducts({ per_page: 100 })
         if (response.success) {
           // Handle pagination structure from products API
           const data = response.data
@@ -262,6 +297,16 @@ export default {
       }
     }
 
+    const buildCategoryFilterOptions = (list) => {
+      const set = new Set()
+      list.forEach(item => {
+        if (item?.name) {
+          set.add(item.name)
+        }
+      })
+      categoryFilterOptions.value = Array.from(set)
+    }
+
     const handleSearch = () => {
       currentPage.value = 1
       loadCategories()
@@ -269,6 +314,7 @@ export default {
 
     const clearSearch = () => {
       searchQuery.value = ''
+      filters.value.category_name = ''
       currentPage.value = 1
       loadCategories()
     }
@@ -276,7 +322,11 @@ export default {
     const changePage = (page) => {
       if (page >= 1 && page <= totalPages.value) {
         currentPage.value = page
-        loadCategories()
+        if (serverPaginated.value) {
+          loadCategories()
+        } else {
+          applyLocalPagination()
+        }
       }
     }
 
@@ -385,6 +435,8 @@ export default {
       totalPages,
       totalRecords,
       perPage,
+      filters,
+      categoryFilterOptions,
       openCreateModal,
       editCategory,
       closeModal,

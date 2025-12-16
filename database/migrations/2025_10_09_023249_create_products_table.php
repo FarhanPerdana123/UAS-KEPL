@@ -18,6 +18,7 @@ return new class extends Migration
             $table->integer('sellprice');
             $table->integer('stock');
             $table->foreignId('supplier_id')->constrained('suppliers')->onDelete('cascade');
+            $table->foreignId('gudang_id')->constrained('gudang')->onDelete('cascade');
             $table->timestamps();
         });
     }

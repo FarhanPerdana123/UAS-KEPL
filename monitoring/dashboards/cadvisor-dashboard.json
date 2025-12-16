@@ -1,0 +1,71 @@
+{
+  "id": null,
+  "title": "cAdvisor Overview",
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "tags": ["cadvisor", "infrastructure"],
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "CPU Usage (cores)",
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum by (container_label_com_docker_compose_service) (rate(container_cpu_usage_seconds_total{container_label_com_docker_compose_service!=\"\", container_label_com_docker_compose_service!=\"cadvisor\"}[2m]))",
+          "legendFormat": "{{container_label_com_docker_compose_service}}"
+        }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 }
+    },
+    {
+      "type": "timeseries",
+      "title": "Memory Usage (bytes)",
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "container_memory_working_set_bytes{container_label_com_docker_compose_service!=\"\", container_label_com_docker_compose_service!=\"cadvisor\"}",
+          "legendFormat": "{{container_label_com_docker_compose_service}}"
+        }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 }
+    },
+    {
+      "type": "timeseries",
+      "title": "Network I/O (bytes/s)",
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum by (container_label_com_docker_compose_service) (rate(container_network_receive_bytes_total{container_label_com_docker_compose_service!=\"\", container_label_com_docker_compose_service!=\"cadvisor\"}[2m]))",
+          "legendFormat": "{{container_label_com_docker_compose_service}} recv"
+        },
+        {
+          "expr": "sum by (container_label_com_docker_compose_service) (rate(container_network_transmit_bytes_total{container_label_com_docker_compose_service!=\"\", container_label_com_docker_compose_service!=\"cadvisor\"}[2m]))",
+          "legendFormat": "{{container_label_com_docker_compose_service}} sent"
+        }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 }
+    },
+    {
+      "type": "timeseries",
+      "title": "Disk I/O (bytes/s)",
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum by (container_label_com_docker_compose_service) (rate(container_fs_reads_bytes_total{container_label_com_docker_compose_service!=\"\", container_label_com_docker_compose_service!=\"cadvisor\"}[2m]))",
+          "legendFormat": "{{container_label_com_docker_compose_service}} read"
+        },
+        {
+          "expr": "sum by (container_label_com_docker_compose_service) (rate(container_fs_writes_bytes_total{container_label_com_docker_compose_service!=\"\", container_label_com_docker_compose_service!=\"cadvisor\"}[2m]))",
+          "legendFormat": "{{container_label_com_docker_compose_service}} write"
+        }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 }
+    }
+  ],
+  "time": { "from": "now-6h", "to": "now" },
+  "templating": {
+    "list": []
+  }
+}

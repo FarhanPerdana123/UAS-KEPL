@@ -8,9 +8,9 @@
       </button>
     </div>
 
-    <!-- Search Bar -->
+    <!-- Search -->
     <div class="row mb-3">
-      <div class="col-md-6">
+      <div class="col-md-6 col-lg-5">
         <div class="input-group">
           <input 
             type="text" 
@@ -182,6 +182,7 @@ export default {
     const showAlert = inject('showAlert')
 
     const gudangs = ref([])
+    const allGudangs = ref([])
     const loading = ref(false)
     const showModal = ref(false)
     const submitting = ref(false)
@@ -190,8 +191,10 @@ export default {
     const searchQuery = ref('')
     const currentPage = ref(1)
     const totalPages = ref(1)
-    const perPage = ref(10)
+    const perPage = ref(5)
     const totalRecords = ref(0)
+    const filters = ref({})
+    const serverPaginated = ref(false)
 
     const form = ref({
       name: '',
@@ -203,6 +206,17 @@ export default {
       return editingId.value ? 'Edit Gudang' : 'Add Gudang'
     })
 
+    const applyLocalPagination = () => {
+      const total = allGudangs.value.length
+      totalRecords.value = total
+      totalPages.value = Math.max(1, Math.ceil(total / perPage.value)) || 1
+      if (currentPage.value > totalPages.value) {
+        currentPage.value = totalPages.value
+      }
+      const start = (currentPage.value - 1) * perPage.value
+      gudangs.value = allGudangs.value.slice(start, start + perPage.value)
+    }
+
     const loadGudangs = async () => {
       try {
         loading.value = true
@@ -213,27 +227,38 @@ export default {
         if (searchQuery.value) {
           params.search = searchQuery.value
         }
+        // no product filter
         const response = await gudangsService.getAll(params)
         if (response.data.success) {
-          const data = response.data.data
+          let data = response.data.data
+          serverPaginated.value = false
+          allGudangs.value = []
+
           // Handle Laravel pagination structure
-          if (data.data && Array.isArray(data.data)) {
+          if (data?.data && Array.isArray(data.data)) {
+            serverPaginated.value = true
             gudangs.value = data.data
             totalPages.value = data.last_page || 1
             currentPage.value = data.current_page || 1
-            totalRecords.value = data.total || 0
+            totalRecords.value = data.total || data.data.length || 0
           } else if (Array.isArray(data)) {
-            gudangs.value = data
-            totalRecords.value = data.length
+            allGudangs.value = data
+            applyLocalPagination()
           } else {
             gudangs.value = []
             totalRecords.value = 0
+            totalPages.value = 1
+            currentPage.value = 1
           }
         }
       } catch (error) {
         console.error('Error loading gudangs:', error)
         showAlert('Error loading gudangs: ' + error.message, 'danger')
         gudangs.value = []
+        allGudangs.value = []
+        totalRecords.value = 0
+        totalPages.value = 1
+        currentPage.value = 1
       } finally {
         loading.value = false
       }
@@ -253,7 +278,11 @@ export default {
     const changePage = (page) => {
       if (page >= 1 && page <= totalPages.value) {
         currentPage.value = page
-        loadGudangs()
+        if (serverPaginated.value) {
+          loadGudangs()
+        } else {
+          applyLocalPagination()
+        }
       }
     }
 
